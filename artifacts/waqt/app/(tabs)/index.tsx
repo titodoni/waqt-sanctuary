@@ -2,30 +2,36 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useApp } from '@/context/AppContext';
+import { PrayerRecord, useApp } from '@/context/AppContext';
 import { useColors } from '@/hooks/useColors';
 import { isFridayFor, usePrayerTimes } from '@/hooks/usePrayerTimes';
 import { useLocationSync } from '@/hooks/useLocationSync';
-import { clockTime, formatCountdown, METHODS } from '@/lib/prayer';
+import { clockTime, formatCountdown, kmToMakkah, localDate, METHOD_SHORT, METHODS, PrayerWindow } from '@/lib/prayer';
+import { haptic } from '@/lib/haptics';
 import { Btn, Card, F, FadeIn, Skeleton, T, useWebInsets } from '@/components/ui';
-import { LocationNotice, MethodSheet, MosqueSheet, PrayerStrip, SunArc } from '@/components/prayer';
+import { AmbientGlow, LocationNotice, MethodSheet, MosqueSheet, PrayerDetailSheet, PrayerTiles, QiblaSheet, SunArc, useSky } from '@/components/prayer';
 
 export default function NowScreen() {
   const c = useColors();
-  const { t, settings, records, snoozes, focus, clearSnooze } = useApp();
+  const { t, settings, records, snoozes, focus, clearSnooze, saveRecord, isRTL } = useApp();
   const { top, bottom } = useWebInsets();
   const { now, schedule, today, loading, error, isCached, refetch, fetching } = usePrayerTimes();
   const loc = useLocationSync();
   const [mosqueOpen, setMosqueOpen] = useState(false);
   const [methodOpen, setMethodOpen] = useState(false);
+  const [qiblaOpen, setQiblaOpen] = useState(false);
+  const [detail, setDetail] = useState<PrayerWindow | null>(null);
 
-  const doneIds = useMemo(() => new Set(records.map((r) => r.id)), [records]);
+  const recMap = useMemo(() => new Map<string, PrayerRecord>(records.map((r) => [r.id, r])), [records]);
   const target = schedule?.active ?? schedule?.upcoming ?? null;
   const friday = isFridayFor(target, settings.fridayPreview);
   const jumuah = friday && settings.gender === 'brother';
   const liveSnooze = snoozes.find((s) => s.until > now && target && s.prayer === target.prayer && s.dayKey === target.dayKey) ?? null;
   const pName = (p: string) => (p === 'dhuhr' && jumuah ? t('jumuah') : t(p as 'fajr'));
-  const methodName = METHODS.find((m) => m.id === settings.method)?.name ?? `#${settings.method}`;
+  const authority = METHOD_SHORT[settings.method] ?? METHODS.find((m) => m.id === settings.method)?.name ?? `#${settings.method}`;
+  const place = settings.location.source === 'reference' ? 'Jakarta' : settings.location.label;
+  const km = kmToMakkah(settings.location.lat, settings.location.lng);
+  const sky = useSky(target?.prayer);
 
   let progress = 0;
   let headline = '';
@@ -34,7 +40,7 @@ export default function NowScreen() {
     if (schedule.active) {
       const w = schedule.active;
       progress = (now - w.start) / (w.end - w.start);
-      headline = t('closesIn', { p: pName(w.prayer) });
+      headline = w.prayer === 'fajr' ? t('shuruqIn') : t('closesIn', { p: pName(w.prayer) });
       countdown = formatCountdown(w.end - now);
     } else if (schedule.upcoming) {
       const w = schedule.upcoming;
@@ -45,20 +51,33 @@ export default function NowScreen() {
       countdown = formatCountdown(w.start - now);
     }
   }
-  const activeDone = schedule?.active ? doneIds.has(`${schedule.active.dayKey}:${schedule.active.prayer}`) : false;
+  const prayedCount = schedule ? schedule.windows.filter((w) => recMap.has(`${w.dayKey}:${w.prayer}`)).length : 0;
+  const dateLine = today
+    ? `${isRTL && today.hijriAr ? today.hijriAr : today.hijri} · ${localDate(today.times.dhuhr, settings.lang)}`
+    : ' ';
+
+  const enter = () => router.push({ pathname: '/takeover', params: { mode: 'prep' } });
+  const logLate = (w: PrayerWindow) => {
+    const at = Date.now();
+    if (at < w.end) return; // never log a still-open or future prayer as late
+    saveRecord({ id: `${w.dayKey}:${w.prayer}`, dayKey: w.dayKey, prayer: w.prayer, completedAt: at, onTime: false, congregation: null, place: null, points: 0 });
+    haptic.success();
+    setDetail(null);
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
-      <ScrollView contentContainerStyle={{ paddingTop: top + 14, paddingBottom: bottom + 110, paddingHorizontal: 20, gap: 16 }} showsVerticalScrollIndicator={false}>
+      <AmbientGlow tint={sky} height={top + 340} />
+      <ScrollView contentContainerStyle={{ paddingTop: top + 10, paddingBottom: bottom + 110, paddingHorizontal: 18, gap: 12 }} showsVerticalScrollIndicator={false}>
         <FadeIn style={styles.header}>
-          <View style={{ flex: 1, gap: 4 }}>
-            <T variant="display" style={{ fontSize: 30 }}>waqt<T variant="display" color={c.primary} style={{ fontSize: 30 }}>.</T></T>
-            <T variant="small">{today ? `${today.hijri} · ${today.gregorian}` : ' '}</T>
+          <View style={{ flex: 1, gap: 2 }}>
+            <T variant="display" style={{ fontSize: 28, lineHeight: 34, fontFamily: F.display, letterSpacing: -0.6 }}>waqt<T variant="display" color={c.primary} style={{ fontSize: 28, fontFamily: F.display }}>.</T></T>
+            <T variant="small" numberOfLines={1}>{dateLine}</T>
           </View>
-          <Pressable testID="location-pill" onPress={loc.sync} style={[styles.pill, { borderColor: c.border, backgroundColor: c.card }]}>
+          <Pressable testID="location-pill" onPress={loc.sync} accessibilityRole="button" accessibilityLabel={t('syncGps')} style={[styles.pill, { borderColor: c.border, backgroundColor: c.card }]}>
             <Feather name={settings.location.source === 'gps' ? 'navigation' : 'map-pin'} size={12} color={c.primary} />
-            <T variant="small" color={c.foreground} numberOfLines={1} style={{ maxWidth: 150, fontSize: 11.5 }}>
-              {settings.location.source === 'reference' ? t('referenceLocation') : `${settings.location.label} · ${t('gpsTag')}`}
+            <T variant="small" color={c.foreground} numberOfLines={1} style={{ maxWidth: 140, fontSize: 11.5 }}>
+              {loc.status === 'syncing' ? t('syncing') : settings.location.source === 'reference' ? t('referenceLocation') : `${settings.location.label} · ${t('gpsTag')}`}
             </T>
           </Pressable>
         </FadeIn>
@@ -69,46 +88,64 @@ export default function NowScreen() {
           <Card style={{ gap: 14 }} testID="times-loading">
             <T variant="small">{t('loadingTimes')}</T>
             <Skeleton h={150} />
-            <Skeleton h={60} />
+            <Skeleton h={64} />
           </Card>
         ) : error && !schedule ? (
           <Card style={{ gap: 12, alignItems: 'flex-start' }} testID="times-error">
             <MaterialCommunityIcons name="cloud-off-outline" size={26} color={c.mutedForeground} />
             <T>{t('timesError')}</T>
-            <T variant="small">{error.message}</T>
             <Btn label={t('retry')} onPress={refetch} testID="times-retry" style={{ alignSelf: 'stretch' }} />
           </Card>
         ) : schedule ? (
-          <FadeIn delay={80}>
-            <Card style={{ gap: 18, paddingTop: 14 }} testID="arc-card">
+          <FadeIn delay={60}>
+            <Card style={{ gap: 10, paddingTop: 12, paddingHorizontal: 14, paddingBottom: 14 }} testID="arc-card">
               <View style={styles.statusRow}>
-                <View style={[styles.dot, { backgroundColor: isCached ? c.destructive : c.calm }]} />
-                <T variant="small" style={{ flex: 1, fontSize: 11.5 }}>
-                  {isCached ? t('cachedTimes') : t('liveTimes')} · {today?.timezone}
-                </T>
+                <View style={[styles.badge, { borderColor: c.border }]}>
+                  <T variant="small" color={c.foreground} style={{ fontSize: 11, fontFamily: F.medium, writingDirection: 'ltr' }}>{authority} · {place}</T>
+                </View>
+                <View style={{ flex: 1 }} />
                 {isCached ? (
-                  <Pressable testID="times-refresh" onPress={refetch} hitSlop={10}>
-                    <Feather name="refresh-cw" size={14} color={fetching ? c.faint : c.primary} />
+                  <Pressable testID="times-refresh" onPress={refetch} hitSlop={10} style={styles.statusRow} accessibilityLabel={t('retry')}>
+                    <View style={[styles.dot, { backgroundColor: c.destructive }]} />
+                    <T variant="small" style={{ fontSize: 11 }}>{t('cachedTimes')}</T>
+                    <Feather name="refresh-cw" size={12} color={fetching ? c.faint : c.primary} />
                   </Pressable>
-                ) : null}
+                ) : (
+                  <View style={styles.statusRow}>
+                    <View style={[styles.dot, { backgroundColor: c.sage }]} />
+                    <T variant="small" style={{ fontSize: 11 }} color={c.foreground}>{t('prayedToday', { n: prayedCount })}</T>
+                  </View>
+                )}
               </View>
               <SunArc progress={progress}>
                 <T variant="small" style={{ textAlign: 'center' }}>{headline}</T>
-                <T variant="number" style={{ textAlign: 'center' }}>{countdown}</T>
-                {activeDone ? <T variant="label" color={c.primary} style={{ textAlign: 'center' }}>{t('prayedOnTime')}</T> : null}
+                <T variant="number" style={{ textAlign: 'center', fontSize: 42, lineHeight: 48 }}>{countdown}</T>
               </SunArc>
-              <PrayerStrip schedule={schedule} doneIds={doneIds} snoozedPrayer={liveSnooze?.prayer ?? null} jumuah={jumuah} />
-              {settings.restMode && settings.gender === 'sister' ? (
-                <T variant="small" color={c.calm} style={{ textAlign: 'center' }}>{t('restBadge')}</T>
-              ) : null}
-              {settings.fridayPreview ? <T variant="small" color={c.primary} style={{ textAlign: 'center' }}>{t('fridayPreviewOn')}</T> : null}
+              <PrayerTiles schedule={schedule} records={recMap} snoozedPrayer={liveSnooze?.prayer ?? null} jumuah={jumuah} onSelect={setDetail} />
+              {isCached ? <T variant="small" style={{ textAlign: 'center', fontSize: 11 }}>{t('prayedToday', { n: prayedCount })}</T> : null}
             </Card>
           </FadeIn>
         ) : null}
 
+        <FadeIn delay={120} style={{ gap: 6 }}>
+          <Btn label={t('enterPrayer')} onPress={enter} testID="lock-in"
+            icon={<MaterialCommunityIcons name="lamp" size={18} color={c.primaryForeground} />} />
+        </FadeIn>
+
+        <FadeIn delay={160} style={styles.twoUp}>
+          <Card onPress={() => setMosqueOpen(true)} testID="mosque-card" style={[styles.rowCard, { flex: 1.25, padding: 12 }]}>
+            <MaterialCommunityIcons name="map-marker-radius-outline" size={18} color={c.primary} />
+            <T variant="small" color={c.foreground} style={{ flex: 1, fontFamily: F.medium }} numberOfLines={2}>{t('nearbyMosque')}</T>
+          </Card>
+          <Card onPress={() => setQiblaOpen(true)} testID="qibla-chip" style={[styles.rowCard, { flex: 1, padding: 12 }]}>
+            <MaterialCommunityIcons name="compass-outline" size={18} color={c.primary} />
+            <T variant="small" color={c.foreground} style={{ flex: 1, fontFamily: F.medium }} numberOfLines={2}>{t('qiblaChip', { km: km.toLocaleString() })}</T>
+          </Card>
+        </FadeIn>
+
         {liveSnooze && target ? (
-          <View testID="snooze-banner" style={[styles.banner, { backgroundColor: c.card, borderColor: c.calm }]}>
-            <MaterialCommunityIcons name="timer-sand" size={18} color={c.calm} />
+          <View testID="snooze-banner" style={[styles.banner, { backgroundColor: c.card, borderColor: c.border }]}>
+            <MaterialCommunityIcons name="timer-sand" size={16} color={c.mutedForeground} />
             <T variant="small" color={c.foreground} style={{ flex: 1 }}>
               {t('snoozed', {
                 p: pName(liveSnooze.prayer),
@@ -124,74 +161,75 @@ export default function NowScreen() {
 
         {focus ? (
           <Card tone="soft" onPress={() => router.push('/focus')} testID="resume-focus" style={styles.rowCard}>
-            <MaterialCommunityIcons name="meditation" size={22} color={c.primary} />
+            <MaterialCommunityIcons name="meditation" size={20} color={c.primary} />
             <View style={{ flex: 1 }}>
               <T style={{ fontFamily: F.bold }}>{t('resumeFocus')}</T>
               <T variant="small">{formatCountdown(focus.endsAt - now)}</T>
             </View>
-            <Feather name="chevron-right" size={18} color={c.primary} />
+            <Feather name={isRTL ? 'chevron-left' : 'chevron-right'} size={18} color={c.primary} />
           </Card>
         ) : null}
 
-        <FadeIn delay={160} style={{ gap: 10 }}>
-          <Btn label={t('lockIn')} onPress={() => router.push({ pathname: '/takeover', params: { mode: 'prep' } })} testID="lock-in"
-            icon={<MaterialCommunityIcons name="lock-outline" size={18} color={c.primaryForeground} />} />
-          <T variant="small" style={{ textAlign: 'center' }}>{t('lockInSub')}</T>
+        {friday ? (
+          <FadeIn delay={200}>
+            <View testID="friday-card" style={[styles.banner, { borderColor: c.border, backgroundColor: c.card }]}>
+              <MaterialCommunityIcons name="moon-waning-crescent" size={18} color={c.primary} />
+              <T variant="small" color={c.foreground} style={{ flex: 1 }}>{jumuah ? t('fridayBrother') : t('fridayGentle')}</T>
+            </View>
+          </FadeIn>
+        ) : null}
+
+        {settings.restMode && settings.gender === 'sister' ? (
+          <View style={[styles.banner, { borderColor: c.border }]}>
+            <View style={[styles.dot, { backgroundColor: c.sage }]} />
+            <T variant="small" style={{ flex: 1 }}>{t('restBadge')}</T>
+          </View>
+        ) : null}
+
+        <FadeIn delay={240}>
+          <Pressable onPress={() => { haptic.tap(); router.push('/scroll'); }} testID="try-ig" accessibilityRole="button"
+            style={({ pressed }) => [styles.demoRow, { borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}>
+            <MaterialCommunityIcons name="gesture-swipe-vertical" size={16} color={c.mutedForeground} />
+            <T variant="small" color={c.foreground} style={{ flex: 1, fontFamily: F.medium }}>{t('tryIG')}</T>
+            <View style={[styles.demoPill, { backgroundColor: c.secondary }]}>
+              <T variant="small" style={{ fontSize: 10.5, fontFamily: F.medium }}>{t('demoPill')}</T>
+            </View>
+          </Pressable>
         </FadeIn>
 
-        <FadeIn delay={220}>
-          <Card onPress={() => router.push('/scroll')} testID="try-ig" style={styles.rowCard}>
-            <View style={[styles.iconWell, { backgroundColor: c.secondary }]}>
-              <MaterialCommunityIcons name="gesture-swipe-vertical" size={20} color={c.foreground} />
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <T style={{ fontFamily: F.medium }}>{t('tryIG')}</T>
-              <T variant="small">{t('tryIGSub')}</T>
-            </View>
-            <Feather name="chevron-right" size={18} color={c.mutedForeground} />
+        <FadeIn delay={280} style={styles.twoUp}>
+          <Card onPress={() => setMethodOpen(true)} testID="method-card" style={{ flex: 1, gap: 4, padding: 14 }}>
+            <T variant="small">{t('methodHint')}</T>
+            <T variant="small" color={c.foreground} numberOfLines={2} style={{ fontFamily: F.medium, writingDirection: 'ltr' }}>{METHODS.find((m) => m.id === settings.method)?.name ?? authority}</T>
           </Card>
-        </FadeIn>
-
-        <FadeIn delay={280}>
-          <Card onPress={() => setMosqueOpen(true)} testID="mosque-card" style={styles.rowCard}>
-            <View style={[styles.iconWell, { backgroundColor: c.primarySoft }]}>
-              <MaterialCommunityIcons name="map-marker-radius-outline" size={20} color={c.primary} />
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <T style={{ fontFamily: F.medium }}>{t('nearbyMosque')}</T>
-              <T variant="small">{t('nearbyMosqueSub')}</T>
-            </View>
-            <Feather name="chevron-right" size={18} color={c.mutedForeground} />
-          </Card>
-        </FadeIn>
-
-        <FadeIn delay={340} style={styles.twoUp}>
-          <Card onPress={() => setMethodOpen(true)} testID="method-card" style={{ flex: 1, gap: 6 }}>
-            <T variant="label">{t('method')}</T>
-            <T variant="small" color={c.foreground} numberOfLines={2}>{methodName}</T>
-          </Card>
-          <Card onPress={loc.sync} testID="gps-sync" style={{ flex: 1, gap: 6 }}>
-            <T variant="label">{t('location')}</T>
+          <Card onPress={loc.sync} testID="gps-sync" style={{ flex: 1, gap: 4, padding: 14 }}>
+            <T variant="small">{t('location')}</T>
             <View style={styles.statusRow}>
-              <Feather name="crosshair" size={14} color={c.primary} />
-              <T variant="small" color={c.foreground}>{loc.status === 'syncing' ? t('syncing') : t('syncGps')}</T>
+              <Feather name="crosshair" size={13} color={c.primary} />
+              <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{loc.status === 'syncing' ? t('syncing') : t('syncGps')}</T>
             </View>
           </Card>
         </FadeIn>
+        {today?.timezone ? <T variant="small" style={{ textAlign: 'center', fontSize: 11 }}>{isCached ? t('cachedTimes') : t('liveTimes')} · {today.timezone}</T> : null}
       </ScrollView>
       <MosqueSheet visible={mosqueOpen} onClose={() => setMosqueOpen(false)} />
       <MethodSheet visible={methodOpen} onClose={() => setMethodOpen(false)} />
+      <QiblaSheet visible={qiblaOpen} onClose={() => setQiblaOpen(false)} />
+      <PrayerDetailSheet window={detail} record={detail ? recMap.get(`${detail.dayKey}:${detail.prayer}`) : undefined} now={now} jumuah={jumuah}
+        onClose={() => setDetail(null)} onEnter={() => { setDetail(null); enter(); }} onLogLate={logLate} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11, paddingVertical: 7, borderRadius: 999, borderWidth: 1, marginTop: 6 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dot: { width: 7, height: 7, borderRadius: 4 },
-  banner: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 16, borderWidth: 1 },
-  rowCard: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  iconWell: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  twoUp: { flexDirection: 'row', gap: 12 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11, paddingVertical: 7, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, marginTop: 4 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  badge: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth },
+  rowCard: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  twoUp: { flexDirection: 'row', gap: 10 },
+  demoRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, borderStyle: 'dashed' },
+  demoPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
 });

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Platform, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
+import { router } from 'expo-router';
 import { Gender, useApp } from '@/context/AppContext';
 import { useColors } from '@/hooks/useColors';
 import { useLocationSync } from '@/hooks/useLocationSync';
@@ -11,16 +12,35 @@ import { haptic } from '@/lib/haptics';
 import { Btn, Card, Chip, F, Segmented, Sheet, SwitchRow, T, useWebInsets } from '@/components/ui';
 import { LocationNotice, MethodSheet } from '@/components/prayer';
 
-const APPS = ['Instagram', 'TikTok', 'YouTube', 'X', 'Reddit', 'Snapchat', 'Threads', 'Discord', 'Netflix', 'Mobile games'];
+const APPS = ['Instagram', 'TikTok', 'YouTube', 'X', 'Reddit', 'Snapchat', 'Threads', 'Discord', 'Netflix'];
+
+function Section({ icon, title, children, testID }: { icon: keyof typeof MaterialCommunityIcons.glyphMap; title: string; children: React.ReactNode; testID?: string }) {
+  const c = useColors();
+  return (
+    <View style={{ gap: 10 }} testID={testID}>
+      <View style={styles.sectionHead}>
+        <MaterialCommunityIcons name={icon} size={16} color={c.primary} />
+        <T variant="title" style={{ fontSize: 18 }}>{title}</T>
+      </View>
+      <Card style={{ gap: 14 }}>{children}</Card>
+    </View>
+  );
+}
+
+function Divider() {
+  const c = useColors();
+  return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.border }} />;
+}
 
 export default function YouScreen() {
   const c = useColors();
-  const { t, settings, updateSettings, setRestMode, notes, addNote, deleteNote, clearAll, isRTL } = useApp();
+  const { t, settings, updateSettings, setRestMode, notes, addNote, deleteNote, clearAll, exportJSON, isRTL } = useApp();
   const { top, bottom } = useWebInsets();
   const loc = useLocationSync();
   const [methodOpen, setMethodOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const [draft, setDraft] = useState('');
+  const [exportState, setExportState] = useState<'idle' | 'done' | 'error'>('idle');
 
   const setGender = (g: Gender) => {
     if (g !== 'sister' && settings.restMode) setRestMode(false);
@@ -32,72 +52,69 @@ export default function YouScreen() {
     try { await Share.share({ message: t('inviteMessage', { url }) }); } catch {}
   };
 
+  const doExport = async () => {
+    try {
+      const json = exportJSON();
+      const name = `waqt-export-${new Date().toISOString().slice(0, 10)}.json`;
+      if (Platform.OS === 'web') {
+        const blob = new Blob([json], { type: 'application/json' });
+        const href = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = href; a.download = name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(href), 1000);
+        setExportState('done');
+      } else {
+        const [{ File, Paths }, sharing] = await Promise.all([
+          import('expo-file-system'),
+          import('expo-sharing'),
+        ]);
+        if (!(await sharing.isAvailableAsync())) throw new Error('File sharing unavailable');
+        const file = new File(Paths.cache, name);
+        try {
+          file.create({ overwrite: true });
+          file.write(json);
+          await sharing.shareAsync(file.uri, {
+            mimeType: 'application/json',
+            UTI: 'public.json',
+            dialogTitle: t('exportData'),
+          });
+          setExportState('done');
+        } finally {
+          if (file.exists) file.delete();
+        }
+      }
+      haptic.success();
+    } catch {
+      setExportState('error');
+      haptic.warn();
+    }
+  };
+
   const toggleApp = (a: string) => {
     const has = settings.blockedApps.includes(a);
     updateSettings({ blockedApps: has ? settings.blockedApps.filter((x) => x !== a) : [...settings.blockedApps, a] });
   };
 
   const methodName = METHODS.find((m) => m.id === settings.method)?.name ?? `#${settings.method}`;
+  const chev = isRTL ? 'chevron-left' : 'chevron-right';
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
-      <ScrollView contentContainerStyle={{ paddingTop: top + 14, paddingBottom: bottom + 110, paddingHorizontal: 20, gap: 16 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingTop: top + 14, paddingBottom: bottom + 110, paddingHorizontal: 18, gap: 22 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <T variant="display" style={{ fontSize: 30 }}>{t('youTitle')}</T>
 
-        <Card style={{ gap: 12 }}>
-          <T variant="label">{t('language')}</T>
-          <View style={styles.wrap}>
-            {(Object.keys(LANG_NAMES) as Lang[]).map((l) => (
-              <Chip key={l} label={LANG_NAMES[l]} active={settings.lang === l} onPress={() => updateSettings({ lang: l })} testID={`lang-${l}`} />
-            ))}
-          </View>
-        </Card>
-
-        <Card style={{ gap: 12 }}>
-          <T variant="label">{t('identity')}</T>
-          <Segmented testID="identity" value={settings.gender} onChange={setGender}
-            options={[{ key: 'brother', label: t('brother') }, { key: 'sister', label: t('sister') }, { key: 'skip', label: t('skip') }]} />
-          <T variant="small">{t('identityNote')}</T>
-          <View style={[styles.divider, { backgroundColor: c.border }]} />
-          <SwitchRow testID="friday-preview" title={t('fridayPreview')} note={t('fridayPreviewNote')} value={settings.fridayPreview} onChange={(v) => updateSettings({ fridayPreview: v })} />
-          <SwitchRow testID="rest-mode" title={t('restMode')} note={settings.gender === 'sister' ? t('restModeNote') : t('restSisterOnly')}
-            value={settings.restMode} disabled={settings.gender !== 'sister'} onChange={setRestMode} />
-        </Card>
-
-        <Card style={{ gap: 12 }}>
-          <T variant="label">{t('theme')}</T>
-          <Segmented testID="theme" value={settings.theme} onChange={(v) => updateSettings({ theme: v })}
-            options={[{ key: 'dark', label: t('themeDark') }, { key: 'light', label: t('themeLight') }]} />
-        </Card>
-
-        <Card style={{ gap: 12 }}>
-          <T variant="label">{t('location')}</T>
-          <T>{settings.location.source === 'reference' ? t('referenceLocation') : `${settings.location.label} · ${t('gpsTag')}`}</T>
-          <View style={styles.wrap}>
-            <Chip label={loc.status === 'syncing' ? t('syncing') : t('syncGps')} active onPress={loc.sync} testID="you-gps-sync" />
-            {settings.location.source === 'gps' ? <Chip label={t('useReference')} active={false} onPress={loc.useReference} testID="you-use-reference" /> : null}
-          </View>
-          <LocationNotice status={loc.status} canAskAgain={loc.canAskAgain} onRetry={loc.sync} onSettings={loc.openSettings} onReference={loc.useReference} onDismiss={loc.dismiss} />
-          <View style={[styles.divider, { backgroundColor: c.border }]} />
-          <Pressable testID="you-method" onPress={() => { haptic.tap(); setMethodOpen(true); }} style={styles.linkRow}>
-            <View style={{ flex: 1 }}>
-              <T variant="small">{t('method')}</T>
-              <T>{methodName}</T>
-            </View>
-            <Feather name={isRTL ? 'chevron-left' : 'chevron-right'} size={18} color={c.mutedForeground} />
-          </Pressable>
-        </Card>
-
-        <Card style={{ gap: 12 }}>
-          <T variant="label">{t('blockedApps')}</T>
+        <Section icon="shield-half-full" title={t('sectionShield')} testID="section-shield">
+          <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('blockedApps')}</T>
           <View style={styles.wrap}>
             {APPS.map((a) => <Chip key={a} label={a} active={settings.blockedApps.includes(a)} onPress={() => toggleApp(a)} testID={`app-${a}`} />)}
           </View>
-          <T variant="small" color={c.calm}>{t('blockedNote')}</T>
-        </Card>
-
-        <Card style={{ gap: 12 }}>
-          <T variant="label">{t('journal')}</T>
+          <T variant="small">{t('blockedNote')}</T>
+          <Divider />
+          <SwitchRow testID="rest-mode" title={t('restMode')} note={settings.gender === 'sister' ? t('restModeNote') : t('restSisterOnly')}
+            value={settings.restMode} disabled={settings.gender !== 'sister'} onChange={setRestMode} />
+          <Divider />
+          <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('journal')}</T>
           <View style={styles.noteInputRow}>
             <TextInput
               testID="journal-input"
@@ -105,6 +122,8 @@ export default function YouScreen() {
               onChangeText={setDraft}
               placeholder={t('muhasabahPlaceholder')}
               placeholderTextColor={c.faint}
+              returnKeyType="done"
+              onSubmitEditing={() => { if (draft.trim()) { addNote(draft.trim(), null); setDraft(''); } }}
               style={[styles.input, { color: c.foreground, borderColor: c.border, backgroundColor: c.background, fontFamily: isRTL ? F.arabic : F.body, textAlign: isRTL ? 'right' : 'left' }]}
             />
             <Btn label={t('add')} disabled={!draft.trim()} onPress={() => { addNote(draft.trim(), null); setDraft(''); }} testID="journal-add" style={{ minHeight: 46 }} />
@@ -113,34 +132,86 @@ export default function YouScreen() {
             <View key={n.id} style={[styles.note, { borderColor: c.border }]} testID={`note-${n.id}`}>
               <View style={{ flex: 1, gap: 2 }}>
                 <T>{n.text}</T>
-                <T variant="small">{new Date(n.at).toLocaleDateString()}{n.prayer ? ` · ${t(n.prayer)}` : ''}</T>
+                <T variant="small">{new Date(n.at).toLocaleDateString(settings.lang === 'ar' ? 'ar' : settings.lang)}{n.prayer ? ` · ${t(n.prayer)}` : ''}</T>
               </View>
-              <Pressable testID={`note-delete-${n.id}`} hitSlop={10} onPress={() => { haptic.tap(); deleteNote(n.id); }}>
+              <Pressable testID={`note-delete-${n.id}`} hitSlop={10} accessibilityLabel={t('delete')} onPress={() => { haptic.tap(); deleteNote(n.id); }}>
                 <Feather name="trash-2" size={16} color={c.mutedForeground} />
               </Pressable>
             </View>
           ))}
-        </Card>
+        </Section>
 
-        <Card style={{ gap: 10 }} tone="soft">
-          <T style={{ fontFamily: F.bold }}>{t('invite')}</T>
-          <T variant="small">{t('inviteNote')}</T>
-          <Btn label={t('invite')} onPress={invite} testID="invite" icon={<Feather name="share" size={16} color={c.primaryForeground} />} />
-        </Card>
+        <Section icon="compass-outline" title={t('sectionSetup')} testID="section-setup">
+          <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('identity')}</T>
+          <Segmented testID="identity" value={settings.gender} onChange={setGender}
+            options={[{ key: 'brother', label: t('brother') }, { key: 'sister', label: t('sister') }, { key: 'skip', label: t('skip') }]} />
+          <T variant="small">{t('identityNote')}</T>
+          <SwitchRow testID="friday-preview" title={t('fridayPreview')} note={t('fridayPreviewNote')} value={settings.fridayPreview} onChange={(v) => updateSettings({ fridayPreview: v })} />
+          <Divider />
+          <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('location')}</T>
+          <T>{settings.location.source === 'reference' ? t('referenceLocation') : `${settings.location.label} · ${t('gpsTag')}`}</T>
+          <View style={styles.wrap}>
+            <Chip label={loc.status === 'syncing' ? t('syncing') : t('syncGps')} active onPress={loc.sync} testID="you-gps-sync" />
+            {settings.location.source === 'gps' ? <Chip label={t('useReference')} active={false} onPress={loc.useReference} testID="you-use-reference" /> : null}
+          </View>
+          <LocationNotice status={loc.status} canAskAgain={loc.canAskAgain} onRetry={loc.sync} onSettings={loc.openSettings} onReference={loc.useReference} onDismiss={loc.dismiss} />
+          <Divider />
+          <Pressable testID="you-method" onPress={() => { haptic.tap(); setMethodOpen(true); }} style={styles.linkRow} accessibilityRole="button">
+            <View style={{ flex: 1 }}>
+              <T variant="small">{t('method')}</T>
+              <T style={{ writingDirection: 'ltr', textAlign: isRTL ? 'right' : 'left' }}>{methodName}</T>
+            </View>
+            <Feather name={chev} size={18} color={c.mutedForeground} />
+          </Pressable>
+        </Section>
 
-        <Card style={{ gap: 8 }}>
+        <Section icon="tune-variant" title={t('sectionApp')} testID="section-app">
+          <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('language')}</T>
+          <View style={styles.wrap}>
+            {(Object.keys(LANG_NAMES) as Lang[]).map((l) => (
+              <Chip key={l} label={LANG_NAMES[l]} active={settings.lang === l} onPress={() => updateSettings({ lang: l })} testID={`lang-${l}`} />
+            ))}
+          </View>
+          <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('theme')}</T>
+          <Segmented testID="theme" value={settings.theme} onChange={(v) => updateSettings({ theme: v })}
+            options={[{ key: 'dark', label: t('themeDark') }, { key: 'light', label: t('themeLight') }]} />
+          <Divider />
+          <Pressable testID="you-demo" onPress={() => { haptic.tap(); router.push('/scroll'); }} style={styles.linkRow} accessibilityRole="button">
+            <MaterialCommunityIcons name="gesture-swipe-vertical" size={16} color={c.mutedForeground} />
+            <T style={{ flex: 1 }}>{t('openDemo')}</T>
+            <T variant="small">{t('demoPill')}</T>
+            <Feather name={chev} size={18} color={c.mutedForeground} />
+          </Pressable>
+          <Pressable testID="invite" onPress={invite} style={styles.linkRow} accessibilityRole="button">
+            <Feather name="share" size={15} color={c.mutedForeground} />
+            <View style={{ flex: 1 }}>
+              <T>{t('invite')}</T>
+              <T variant="small">{t('inviteNote')}</T>
+            </View>
+          </Pressable>
+          <Divider />
           <View style={styles.linkRow}>
-            <Feather name="lock" size={14} color={c.calm} />
-            <T variant="label">{t('privacy')}</T>
+            <Feather name="lock" size={14} color={c.sage} />
+            <T style={{ fontFamily: F.medium }}>{t('privacy')}</T>
           </View>
           <T variant="small">{t('privacyNote')}</T>
-          <Btn kind="outline" label={t('clearData')} onPress={() => setClearOpen(true)} testID="clear-data" />
-        </Card>
+          <Btn kind="outline" label={t('exportData')} onPress={doExport} testID="export-data" icon={<Feather name="download" size={16} color={c.foreground} />} />
+          <T variant="small">{t('exportNote')}</T>
+          {exportState === 'done' ? <T variant="small" color={c.sage}>{t('exportDone')}</T> : null}
+          {exportState === 'error' ? (
+            <View style={styles.linkRow} testID="export-error">
+              <T variant="small" color={c.destructive} style={{ flex: 1 }}>{t('exportFail')}</T>
+              <Pressable onPress={doExport} hitSlop={8}><T variant="small" color={c.primary} style={{ fontFamily: F.bold }}>{t('retry')}</T></Pressable>
+            </View>
+          ) : null}
+          <Btn kind="ghost" label={t('clearData')} onPress={() => setClearOpen(true)} testID="clear-data" />
+        </Section>
       </ScrollView>
 
       <MethodSheet visible={methodOpen} onClose={() => setMethodOpen(false)} />
       <Sheet visible={clearOpen} onClose={() => setClearOpen(false)} testID="clear-sheet">
-        <T variant="title">{t('clearDataQ')}</T>
+        <T variant="title">{t('resetQ')}</T>
+        <T variant="small">{t('resetBody')}</T>
         <Btn kind="danger" label={t('confirmClear')} onPress={() => { clearAll(); setClearOpen(false); haptic.warn(); }} testID="clear-confirm" />
         <Btn kind="ghost" label={t('cancel')} onPress={() => setClearOpen(false)} testID="clear-cancel" />
       </Sheet>
@@ -149,9 +220,9 @@ export default function YouScreen() {
 }
 
 const styles = StyleSheet.create({
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  divider: { height: StyleSheet.hairlineWidth },
-  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   noteInputRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   input: { flex: 1, minHeight: 46, borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, fontSize: 15 },
   note: { flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10 },

@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { JAKARTA, PrayerKey } from '@/lib/prayer';
 import { Lang, makeT, TFn } from '@/lib/i18n';
+import { dedupeRecords, normalizeRest, toggleRest, upsertRecord } from '@/lib/state';
 
 export type Gender = 'brother' | 'sister' | 'skip';
 export type Theme = 'dark' | 'light';
@@ -31,6 +32,9 @@ export interface PrayerRecord {
   congregation: 'solo' | 'jamaah' | null;
   place: 'home' | 'masjid' | null;
   points: number;
+  jumuah?: boolean;
+  startedAt?: number;
+  updatedAt?: number;
 }
 
 export interface Snooze { id: string; dayKey: string; prayer: PrayerKey; reason: SnoozeReason; at: number; until: number }
@@ -46,7 +50,7 @@ export interface FocusSession {
   durationMin: number;
 }
 
-export interface FocusLog { at: number; minutes: number }
+export interface FocusLog { at: number; minutes: number; session?: number }
 export interface Note { id: string; text: string; at: number; prayer: PrayerKey | null }
 export interface RestInterval { start: number; end: number | null }
 
@@ -83,12 +87,15 @@ interface Ctx extends Persisted {
   updateSettings: (p: Partial<Settings>) => void;
   setRestMode: (on: boolean) => void;
   addRecord: (r: PrayerRecord) => boolean;
+  saveRecord: (r: PrayerRecord) => 'added' | 'updated';
+  getRecord: (id: string) => PrayerRecord | undefined;
+  exportJSON: () => string;
   hasRecord: (id: string) => boolean;
   addSnooze: (s: Snooze) => void;
   clearSnooze: (id: string) => void;
   startFocus: (f: FocusSession) => void;
   endFocus: () => void;
-  logFocus: (minutes: number) => void;
+  logFocus: (minutes: number, session?: number) => void;
   addNote: (text: string, prayer: PrayerKey | null) => void;
   deleteNote: (id: string) => void;
   clearAll: () => void;
@@ -111,7 +118,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         try {
           const p = JSON.parse(raw) as Partial<Persisted>;
           const d = defaults();
-          setState({ ...d, ...p, settings: { ...d.settings, ...(p.settings ?? {}) } });
+          const records = dedupeRecords(p.records ?? []);
+          const rest = normalizeRest(p.rest ?? []);
+          setState({ ...d, ...p, records, rest, settings: { ...d.settings, ...(p.settings ?? {}) } });
         } catch {}
       })
       .catch(() => {})
@@ -128,12 +137,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const setRestMode = useCallback((on: boolean) => {
     setState((s) => {
-      const rest = [...s.rest];
-      if (on) rest.push({ start: Date.now(), end: null });
-      else {
-        const open = rest.findIndex((r) => r.end === null);
-        if (open >= 0) rest[open] = { ...rest[open], end: Date.now() };
-      }
+      const rest = toggleRest(s.rest, on, Date.now());
       return { ...s, rest, settings: { ...s.settings, restMode: on } };
     });
   }, []);
@@ -146,6 +150,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return true;
   }, []);
 
+  const getRecord = useCallback((id: string) => ref.current.records.find((r) => r.id === id), []);
+
+  /** Insert, or honestly update the existing record for this prayer. Timing stays original. */
+  const saveRecord = useCallback((r: PrayerRecord): 'added' | 'updated' => {
+    const exists = ref.current.records.some((x) => x.id === r.id);
+    setState((s) => ({ ...s, records: upsertRecord(s.records, r, Date.now()).records }));
+    return exists ? 'updated' : 'added';
+  }, []);
+
   const value = useMemo<Ctx>(() => {
     const lang = state.settings.lang;
     return {
@@ -156,16 +169,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setRestMode,
       addRecord,
       hasRecord,
+      saveRecord,
+      getRecord,
+      exportJSON: () => JSON.stringify({ app: 'waqt.', format: 1, exportedAt: new Date().toISOString(), note: 'Personal data exported from this device. Contains no passwords or secrets.', ...state }, null, 2),
       addSnooze: (sn) => setState((s) => ({ ...s, snoozes: [...s.snoozes.filter((x) => x.until > Date.now()), sn] })),
       clearSnooze: (id) => setState((s) => ({ ...s, snoozes: s.snoozes.filter((x) => x.id !== id) })),
       startFocus: (f) => setState((s) => ({ ...s, focus: f })),
       endFocus: () => setState((s) => ({ ...s, focus: null })),
-      logFocus: (minutes) => setState((s) => ({ ...s, focusLog: [...s.focusLog, { at: Date.now(), minutes }] })),
+      logFocus: (minutes, session) => setState((s) => (session != null && s.focusLog.some((f) => f.session === session) ? s : { ...s, focusLog: [...s.focusLog, { at: Date.now(), minutes: Math.round(minutes * 10) / 10, session }] })),
       addNote: (text, prayer) => setState((s) => ({ ...s, notes: [{ id: uid(), text, at: Date.now(), prayer }, ...s.notes] })),
       deleteNote: (id) => setState((s) => ({ ...s, notes: s.notes.filter((n) => n.id !== id) })),
       clearAll: () => setState({ ...defaults(), settings: { ...defaults().settings, lang, theme: state.settings.theme } }),
     };
-  }, [state, updateSettings, setRestMode, addRecord, hasRecord]);
+  }, [state, updateSettings, setRestMode, addRecord, hasRecord, saveRecord, getRecord]);
 
   if (!loaded) return null;
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

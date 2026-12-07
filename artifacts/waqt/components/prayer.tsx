@@ -1,12 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
+import { Animated, Easing, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import Svg, { Defs, Line, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Slider from '@react-native-community/slider';
 import { MaterialCommunityIcons, Feather } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useColors } from '@/hooks/useColors';
-import { useApp } from '@/context/AppContext';
-import { fetchMosques, METHODS, PRAYERS, PrayerKey, Schedule } from '@/lib/prayer';
-import { Btn, Chip, F, Sheet, Skeleton, T } from '@/components/ui';
+import { useApp, PrayerRecord } from '@/context/AppContext';
+import { useHeading } from '@/hooks/useHeading';
+import { clockTime, fetchMosques, kmToMakkah, METHODS, PRAYERS, PrayerKey, PrayerWindow, qiblaBearing, Schedule } from '@/lib/prayer';
+import { Btn, Chip, F, ND, Sheet, Skeleton, SwitchRow, T } from '@/components/ui';
 import { haptic } from '@/lib/haptics';
 import type { SyncStatus } from '@/hooks/useLocationSync';
 
@@ -14,45 +16,65 @@ export const PRAYER_ICON: Record<PrayerKey, keyof typeof MaterialCommunityIcons.
   fajr: 'weather-sunset-up', dhuhr: 'white-balance-sunny', asr: 'weather-partly-cloudy', maghrib: 'weather-sunset-down', isha: 'weather-night',
 };
 
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+export function useSky(p: PrayerKey | null | undefined) {
+  const c = useColors();
+  if (!p) return c.skyIsha;
+  return { fajr: c.skyFajr, dhuhr: c.skyDhuhr, asr: c.skyAsr, maghrib: c.skyMaghrib, isha: c.skyIsha }[p];
+}
 
+/** Soft ambient glow rising from the top edge, tinted by the current prayer's sky. */
+export function AmbientGlow({ tint, height = 260 }: { tint: string; height?: number }) {
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { height }]}>
+      <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
+        <Defs>
+          <RadialGradient id="amb" cx="50" cy="0" rx="70" ry="95" gradientUnits="userSpaceOnUse">
+            <Stop offset="0" stopColor={tint} stopOpacity="0.34" />
+            <Stop offset="0.55" stopColor={tint} stopOpacity="0.08" />
+            <Stop offset="1" stopColor={tint} stopOpacity="0" />
+          </RadialGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100" height="100" fill="url(#amb)" />
+      </Svg>
+    </View>
+  );
+}
+
+/** Sun arc: horizon line, dashed remaining path, gold elapsed path, softly pulsing orb. */
 export function SunArc({ progress, children }: { progress: number; children?: React.ReactNode }) {
   const c = useColors();
   const p = Math.min(1, Math.max(0, progress));
   const R = 130, cx = 150, cy = 150;
   const x = cx - R * Math.cos(Math.PI * p);
   const y = cy - R * Math.sin(Math.PI * p);
-  const pulse = useRef(new Animated.Value(14)).current;
+  const pulse = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const loop = Animated.loop(Animated.sequence([
-      Animated.timing(pulse, { toValue: 22, duration: 1800, useNativeDriver: false }),
-      Animated.timing(pulse, { toValue: 14, duration: 1800, useNativeDriver: false }),
+      Animated.timing(pulse, { toValue: 1, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
+      Animated.timing(pulse, { toValue: 0, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
     ]));
     loop.start();
     return () => loop.stop();
   }, [pulse]);
   return (
-    <View style={{ width: '100%', aspectRatio: 300 / 172, alignItems: 'center' }}>
-      <Svg width="100%" height="100%" viewBox="0 0 300 172">
-        <Defs>
-          <LinearGradient id="arc" x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0" stopColor={c.primary} stopOpacity="0.25" />
-            <Stop offset="1" stopColor={c.primary} stopOpacity="1" />
-          </LinearGradient>
-        </Defs>
-        <Path d={`M20 150 A130 130 0 0 1 280 150`} stroke={c.border} strokeWidth={2} strokeDasharray="2 7" strokeLinecap="round" fill="none" />
-        {p > 0.001 ? <Path d={`M20 150 A130 130 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)}`} stroke="url(#arc)" strokeWidth={3} strokeLinecap="round" fill="none" /> : null}
-        <Line x1={6} y1={150} x2={294} y2={150} stroke={c.border} strokeWidth={1} />
-        <AnimatedCircle cx={x} cy={y} r={pulse} fill={c.primary} opacity={0.14} />
-        <Circle cx={x} cy={y} r={8} fill={c.primary} />
+    <View style={{ width: '100%', aspectRatio: 300 / 168 }}>
+      <Svg width="100%" height="100%" viewBox="0 0 300 168">
+        <Path d="M20 150 A130 130 0 0 1 280 150" stroke={c.faint} strokeOpacity={0.55} strokeWidth={1.5} strokeDasharray="3 6" strokeLinecap="round" fill="none" />
+        {p > 0.001 ? <Path d={`M20 150 A130 130 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)}`} stroke={c.gold} strokeWidth={3} strokeLinecap="round" fill="none" /> : null}
+        <Line x1={4} y1={150} x2={296} y2={150} stroke={c.border} strokeWidth={1} />
       </Svg>
-      <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 30 }]}>{children}</View>
+      <View pointerEvents="none" style={[styles.orbWrap, { left: `${(x / 300) * 100}%`, top: `${(y / 168) * 100}%` }]}>
+        <Animated.View style={[styles.orbHalo, { backgroundColor: c.primary, opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.12, 0.26] }), transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1.25] }) }] }]} />
+        <View style={[styles.orb, { backgroundColor: c.gold, borderColor: c.card }]} />
+      </View>
+      <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 22 }]}>{children}</View>
     </View>
   );
 }
 
-export function PrayerStrip({ schedule, doneIds, snoozedPrayer, jumuah }: {
-  schedule: Schedule; doneIds: Set<string>; snoozedPrayer: PrayerKey | null; jumuah: boolean;
+/** Five calm tiles. Active prayer always amber; logged prayers carry a sage corner dot. */
+export function PrayerTiles({ schedule, records, snoozedPrayer, jumuah, onSelect }: {
+  schedule: Schedule; records: Map<string, PrayerRecord>; snoozedPrayer: PrayerKey | null; jumuah: boolean; onSelect: (w: PrayerWindow) => void;
 }) {
   const c = useColors();
   const { t } = useApp();
@@ -60,24 +82,73 @@ export function PrayerStrip({ schedule, doneIds, snoozedPrayer, jumuah }: {
     <View style={styles.strip} testID="prayer-strip">
       {schedule.windows.map((w) => {
         const active = schedule.active?.prayer === w.prayer;
-        const done = doneIds.has(`${w.dayKey}:${w.prayer}`);
+        const rec = records.get(`${w.dayKey}:${w.prayer}`);
         const snoozed = snoozedPrayer === w.prayer;
         const name = w.prayer === 'dhuhr' && jumuah ? t('jumuah') : t(w.prayer);
         return (
-          <View key={w.prayer} style={styles.stripItem} testID={`prayer-${w.prayer}`}>
-            <View style={[styles.stripIcon, {
-              backgroundColor: done ? c.primary : active ? c.primarySoft : 'transparent',
-              borderColor: active || done ? c.primary : c.border,
+          <Pressable key={w.prayer} testID={`prayer-${w.prayer}`} onPress={() => { haptic.tap(); onSelect(w); }}
+            accessibilityRole="button" accessibilityLabel={`${name} ${w.display}${rec ? ` · ${rec.onTime ? t('inTime') : t('afterWindow')}` : ''}`}
+            style={({ pressed }) => [styles.tile, {
+              backgroundColor: active ? c.primarySoft : pressed ? c.secondary : 'transparent',
+              borderColor: active ? c.primary : c.border,
+              transform: [{ scale: pressed ? 0.96 : 1 }],
             }]}>
-              <MaterialCommunityIcons name={PRAYER_ICON[w.prayer]} size={19} color={done ? c.primaryForeground : active ? c.primary : c.mutedForeground} />
-              {snoozed ? <View style={[styles.snoozeDot, { backgroundColor: c.calm, borderColor: c.card }]} /> : null}
-            </View>
-            <T variant="small" color={active ? c.foreground : c.mutedForeground} style={{ textAlign: 'center', fontFamily: active ? F.bold : F.medium, fontSize: 11.5 }} numberOfLines={1}>{name}</T>
-            <T variant="small" color={c.mutedForeground} style={{ textAlign: 'center', fontVariant: ['tabular-nums'], fontSize: 11.5 }}>{w.display}</T>
-          </View>
+            {rec ? <View style={[styles.cornerDot, { backgroundColor: c.sage }]} /> : null}
+            {snoozed ? <View style={[styles.snoozeDot, { backgroundColor: c.mutedForeground }]} /> : null}
+            <MaterialCommunityIcons name={PRAYER_ICON[w.prayer]} size={18} color={active ? c.primary : rec ? c.foreground : c.mutedForeground} />
+            <T variant="small" color={active ? c.primary : c.foreground} style={{ textAlign: 'center', fontFamily: active ? F.bold : F.medium, fontSize: 11 }} numberOfLines={1}>{name}</T>
+            <T variant="small" color={c.mutedForeground} style={{ textAlign: 'center', fontVariant: ['tabular-nums'], fontSize: 11, fontFamily: F.body }}>{w.display}</T>
+          </Pressable>
         );
       })}
     </View>
+  );
+}
+
+export function PrayerDetailSheet({ window: w, record, now, jumuah, onClose, onEnter, onLogLate }: {
+  window: PrayerWindow | null; record: PrayerRecord | undefined; now: number; jumuah: boolean;
+  onClose: () => void; onEnter: () => void; onLogLate: (w: PrayerWindow) => void;
+}) {
+  const c = useColors();
+  const { t } = useApp();
+  if (!w) return <Sheet visible={false} onClose={onClose}><View /></Sheet>;
+  const name = w.prayer === 'dhuhr' && jumuah ? t('jumuah') : t(w.prayer);
+  const open = now >= w.start && now < w.end;
+  const future = now < w.start;
+  const status = record
+    ? (record.onTime ? t('detailStatusDone', { t: clockTime(record.completedAt) }) : t('detailStatusLate', { t: clockTime(record.completedAt) }))
+    : open ? t('detailOpen') : future ? t('detailFuture', { t: w.display }) : t('detailPast');
+  return (
+    <Sheet visible={!!w} onClose={onClose} testID="prayer-detail-sheet">
+      <View style={styles.rowGap}>
+        <View style={[styles.iconWell, { backgroundColor: open ? c.primarySoft : c.secondary }]}>
+          <MaterialCommunityIcons name={PRAYER_ICON[w.prayer]} size={22} color={open ? c.primary : c.foreground} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <T variant="title">{name}</T>
+          <T variant="small" style={{ fontVariant: ['tabular-nums'] }}>{t('detailWindow', { a: clockTime(w.start), b: clockTime(w.end) })}</T>
+        </View>
+      </View>
+      <View style={[styles.statusPill, { borderColor: record ? c.sage : c.border }]}>
+        {record ? <View style={[styles.dot, { backgroundColor: c.sage }]} /> : null}
+        <T variant="small" color={c.foreground}>{status}</T>
+      </View>
+      {record ? (
+        <View style={[styles.rowGap, { flexWrap: 'wrap' }]}>
+          {record.congregation ? <Chip label={t(record.congregation === 'jamaah' ? 'jamaah' : 'solo')} active={false} onPress={() => {}} /> : null}
+          {record.place ? <Chip label={t(record.place)} active={false} onPress={() => {}} /> : null}
+        </View>
+      ) : null}
+      {open ? <Btn label={record ? t('updateCheckIn') : t('enterPrayer')} onPress={onEnter} testID="detail-enter" /> : null}
+      {!record && !open && !future ? (
+        <View style={{ gap: 8 }}>
+          <Btn kind="outline" label={t('logLate')} onPress={() => onLogLate(w)} testID="detail-log-late" />
+          <T variant="small">{t('logLateNote')}</T>
+        </View>
+      ) : null}
+      {future ? <Btn kind="outline" label={t('notYet')} disabled onPress={() => {}} testID="detail-future" /> : null}
+      <Btn kind="ghost" label={t('close')} onPress={onClose} testID="detail-close" />
+    </Sheet>
   );
 }
 
@@ -93,7 +164,7 @@ export function MethodSheet({ visible, onClose }: { visible: boolean; onClose: (
         return (
           <Pressable key={m.id} testID={`method-${m.id}`} onPress={() => { haptic.tap(); updateSettings({ method: m.id }); onClose(); }}
             style={[styles.methodRow, { borderColor: on ? c.primary : c.border, backgroundColor: on ? c.primarySoft : 'transparent' }]}>
-            <T style={{ flex: 1 }}>{m.name}</T>
+            <T style={{ flex: 1, fontFamily: F.body, writingDirection: 'ltr' }}>{m.name}</T>
             {on ? <Feather name="check" size={18} color={c.primary} /> : null}
           </Pressable>
         );
@@ -112,9 +183,9 @@ export function LocationNotice({ status, canAskAgain, onRetry, onSettings, onRef
   return (
     <View testID="location-notice" style={[styles.notice, { borderColor: c.border, backgroundColor: c.card }]}>
       <View style={styles.rowGap}>
-        <Feather name="map-pin" size={16} color={c.destructive} />
+        <Feather name="map-pin" size={16} color={c.primary} />
         <T style={{ flex: 1, fontFamily: F.bold }}>{status === 'denied' ? t('locDeniedTitle') : t('locError')}</T>
-        <Pressable testID="location-notice-dismiss" onPress={onDismiss} hitSlop={10}><Feather name="x" size={18} color={c.mutedForeground} /></Pressable>
+        <Pressable testID="location-notice-dismiss" onPress={onDismiss} hitSlop={10} accessibilityLabel={t('close')}><Feather name="x" size={18} color={c.mutedForeground} /></Pressable>
       </View>
       {status === 'denied' ? <T variant="small">{t('locDeniedBody')}</T> : null}
       <View style={[styles.rowGap, { flexWrap: 'wrap' }]}>
@@ -153,7 +224,7 @@ export function MosqueSheet({ visible, onClose }: { visible: boolean; onClose: (
       <T variant="title">{t('mosqueTitle')}</T>
       {source === 'reference' ? <T variant="small" color={c.primary}>{t('mosqueRefNote')}</T> : null}
       <View style={styles.rowGap}>
-        <T variant="label">{t('radius')}</T>
+        <T variant="small">{t('radius')}</T>
         <Chip label="500 m" active={radius === 500} onPress={() => setRadius(500)} testID="radius-500" />
         <Chip label="1000 m" active={radius === 1000} onPress={() => setRadius(1000)} testID="radius-1000" />
       </View>
@@ -162,7 +233,6 @@ export function MosqueSheet({ visible, onClose }: { visible: boolean; onClose: (
       ) : q.isError ? (
         <View style={{ gap: 10, alignItems: 'flex-start' }}>
           <T>{t('mosqueError')}</T>
-          <T variant="small">{(q.error as Error)?.message}</T>
           <Chip label={t('retry')} active onPress={() => q.refetch()} testID="mosque-retry" />
         </View>
       ) : (q.data ?? []).length === 0 ? (
@@ -193,17 +263,129 @@ export function MosqueSheet({ visible, onClose }: { visible: boolean; onClose: (
   );
 }
 
+/** Live compass. Manual slider only appears after the user opts into simulation on sensorless devices. */
+export function QiblaCompass({ size = 240, active = true }: { size?: number; active?: boolean }) {
+  const c = useColors();
+  const { t, settings } = useApp();
+  const bearing = qiblaBearing(settings.location.lat, settings.location.lng);
+  const { source, heading, setManual } = useHeading(active);
+  const [simulate, setSimulate] = useState(false);
+  const rot = useRef(new Animated.Value(0)).current;
+  const last = useRef(0);
+  useEffect(() => {
+    let target = -heading;
+    while (target - last.current > 180) target -= 360;
+    while (target - last.current < -180) target += 360;
+    last.current = target;
+    Animated.timing(rot, { toValue: target, duration: 160, useNativeDriver: ND }).start();
+  }, [heading, rot]);
+  const live = source === 'sensor' || simulate;
+  const diff = Math.abs((((bearing - heading) % 360) + 540) % 360 - 180);
+  const aligned = live && diff < 5;
+  const alignedRef = useRef(false);
+  useEffect(() => {
+    if (aligned && !alignedRef.current) haptic.success();
+    alignedRef.current = aligned;
+  }, [aligned]);
+  const dirs = [t('dirN'), t('dirE'), t('dirS'), t('dirW')];
+
+  return (
+    <View style={{ alignItems: 'center', gap: 12, alignSelf: 'stretch' }}>
+      <View style={{ width: size, height: size + 14, alignItems: 'center', justifyContent: 'flex-end' }} testID="qibla-compass">
+        <View style={[styles.pointer, { borderBottomColor: aligned ? c.sage : c.primary }]} />
+        <Animated.View style={[{ width: size, height: size, borderRadius: size / 2, borderWidth: 1, borderColor: aligned ? c.sage : c.border, backgroundColor: c.card },
+          { transform: [{ rotate: rot.interpolate({ inputRange: [-360, 360], outputRange: ['-360deg', '360deg'] }) }] }]}>
+          {dirs.map((d, i) => (
+            <View key={i} style={[StyleSheet.absoluteFill, { alignItems: 'center', transform: [{ rotate: `${i * 90}deg` }] }]}>
+              <T variant="small" color={i === 0 ? c.primary : c.mutedForeground} style={{ marginTop: 8, fontFamily: F.bold, textAlign: 'center' }}>{d}</T>
+            </View>
+          ))}
+          <View style={[StyleSheet.absoluteFill, { alignItems: 'center', transform: [{ rotate: `${bearing}deg` }] }]}>
+            <MaterialCommunityIcons name="cube" size={18} color={c.primary} style={{ marginTop: size * 0.13 }} />
+            <View style={{ width: 2, height: size * 0.3, backgroundColor: c.primary, opacity: 0.45 }} />
+          </View>
+        </Animated.View>
+      </View>
+      <T variant="title" style={{ textAlign: 'center' }}>{t('qiblaBearing', { d: Math.round(bearing) })}</T>
+      {live ? (
+        <>
+          <T variant="small" style={{ textAlign: 'center' }}>{t('heading', { d: Math.round(heading) })} · {source === 'sensor' ? t('sensorSource') : t('manualSource')}</T>
+          <T variant="small" color={aligned ? c.sage : c.mutedForeground} style={{ textAlign: 'center', fontFamily: F.medium }}>{aligned ? t('aligned') : t('turnToward')}</T>
+        </>
+      ) : null}
+      {source === 'manual' ? (
+        <View style={{ alignSelf: 'stretch', gap: 6 }}>
+          <T variant="small">{t('sensorUnavailable')}</T>
+          <SwitchRow testID="simulate-toggle" title={t('simulateNoSensor')} note={t('simulateNote')} value={simulate} onChange={setSimulate} />
+          {simulate ? (
+            <Slider testID="heading-slider" minimumValue={0} maximumValue={359} step={1} value={heading} onValueChange={setManual}
+              minimumTrackTintColor={c.primary} maximumTrackTintColor={c.border} thumbTintColor={c.primary} />
+          ) : null}
+        </View>
+      ) : null}
+      <T variant="small" style={{ textAlign: 'center', fontSize: 11 }}>{t('compassDisclaimer')}</T>
+    </View>
+  );
+}
+
+export function QiblaSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const c = useColors();
+  const { t, settings } = useApp();
+  const km = kmToMakkah(settings.location.lat, settings.location.lng);
+  return (
+    <Sheet visible={visible} onClose={onClose} testID="qibla-sheet" scroll>
+      <View style={styles.rowGap}>
+        <T variant="title" style={{ flex: 1 }}>{t('qiblaTitle')}</T>
+        <T variant="small" color={c.primary} style={{ fontFamily: F.medium }}>{t('distanceMakkah', { km: km.toLocaleString() })}</T>
+      </View>
+      <T variant="small">{t('qiblaSheetNote')}</T>
+      {visible ? <QiblaCompass size={220} /> : null}
+      <Btn kind="ghost" label={t('close')} onPress={onClose} testID="qibla-close" />
+    </Sheet>
+  );
+}
+
+/** Siraj: a small lantern whose light breathes in slowly. */
+export function Lantern({ size = 72 }: { size?: number }) {
+  const c = useColors();
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(v, { toValue: 1, duration: 1400, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start(() => {
+      Animated.loop(Animated.sequence([
+        Animated.timing(v, { toValue: 0.7, duration: 2400, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
+        Animated.timing(v, { toValue: 1, duration: 2400, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
+      ])).start();
+    });
+  }, [v]);
+  return (
+    <View style={{ width: size * 2, height: size * 2, alignItems: 'center', justifyContent: 'center' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Animated.View style={{ position: 'absolute', width: size * 2, height: size * 2, borderRadius: size, backgroundColor: c.primary,
+        opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0, 0.16] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }] }} />
+      <Animated.View style={{ position: 'absolute', width: size, height: size, borderRadius: size / 2, backgroundColor: c.gold,
+        opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0, 0.22] }) }} />
+      <MaterialCommunityIcons name="lamp" size={size * 0.62} color={c.primary} />
+    </View>
+  );
+}
+
 export { PRAYERS };
 
 const styles = StyleSheet.create({
-  strip: { flexDirection: 'row', justifyContent: 'space-between' },
-  stripItem: { flex: 1, alignItems: 'center', gap: 5 },
-  stripIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-  snoozeDot: { position: 'absolute', top: -1, right: -1, width: 11, height: 11, borderRadius: 6, borderWidth: 2 },
+  orbWrap: { position: 'absolute', width: 0, height: 0, alignItems: 'center', justifyContent: 'center' },
+  orbHalo: { position: 'absolute', width: 40, height: 40, borderRadius: 20 },
+  orb: { width: 16, height: 16, borderRadius: 8, borderWidth: 2 },
+  strip: { flexDirection: 'row', gap: 6 },
+  tile: { flex: 1, alignItems: 'center', gap: 3, paddingVertical: 10, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, minHeight: 72 },
+  cornerDot: { position: 'absolute', top: 7, right: 7, width: 6, height: 6, borderRadius: 3 },
+  snoozeDot: { position: 'absolute', top: 7, left: 7, width: 6, height: 6, borderRadius: 3 },
   methodRow: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 },
   notice: { borderWidth: 1, borderRadius: 18, padding: 16, gap: 10 },
-  rowGap: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rowGap: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  iconWell: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  statusPill: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9, alignSelf: 'flex-start' },
+  dot: { width: 7, height: 7, borderRadius: 4 },
   empty: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 18, padding: 22, alignItems: 'center', gap: 10 },
   mosqueRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 10 },
   walkBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
+  pointer: { position: 'absolute', top: 0, width: 0, height: 0, borderLeftWidth: 8, borderRightWidth: 8, borderBottomWidth: 12, borderLeftColor: 'transparent', borderRightColor: 'transparent' },
 });

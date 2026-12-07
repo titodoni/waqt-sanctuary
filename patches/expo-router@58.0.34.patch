@@ -1,0 +1,91 @@
+diff --git a/build/react-navigation/drawer/views/DrawerItem.js b/build/react-navigation/drawer/views/DrawerItem.js
+index 0089a27f12ff864cab0767a0ad1923c10b0367a5..b312ef44d5d1e1c0b98c6fdb054bac3390957825 100644
+--- a/build/react-navigation/drawer/views/DrawerItem.js
++++ b/build/react-navigation/drawer/views/DrawerItem.js
+@@ -86,7 +86,7 @@ function DrawerItem(props) {
+         color
+     }) : null;
+     return /*#__PURE__*/ (0, _jsxruntime().jsx)(_reactnative().View, {
+-        collapsable: false,
++        collapsable: _reactnative().Platform.OS === 'web' ? undefined : false,
+         ...rest,
+         style: [
+             styles.container,
+diff --git a/build/react-navigation/elements/ResourceSavingView.js b/build/react-navigation/elements/ResourceSavingView.js
+index b3ad6228ba0cd745712ee96b681c3ed4db547477..691328546631cbfc8eb4091004c642cd67e39f4f 100644
+--- a/build/react-navigation/elements/ResourceSavingView.js
++++ b/build/react-navigation/elements/ResourceSavingView.js
+@@ -98,7 +98,7 @@ function ResourceSavingView({ visible, children, style, ...rest }) {
+             style
+         ],
+         children: /*#__PURE__*/ (0, _jsxruntime().jsx)(_reactnative().View, {
+-            collapsable: false,
++            collapsable: _reactnative().Platform.OS === 'web' ? undefined : false,
+             removeClippedSubviews: // On iOS & macOS, set removeClippedSubviews to true only when not focused
+             // This is a workaround for a bug where the clipped view never re-appears
+             _reactnative().Platform.OS === 'ios' || _reactnative().Platform.OS === 'macos' ? !visible : true,
+diff --git a/build/react-navigation/elements/Screen.js b/build/react-navigation/elements/Screen.js
+index ef7d85d94ef26099e0584ba3aac35bd7ea313f22..dac88853f7930fdf2d094e7e98d53b735d8261b6 100644
+--- a/build/react-navigation/elements/Screen.js
++++ b/build/react-navigation/elements/Screen.js
+@@ -117,7 +117,7 @@ function Screen(props) {
+         ],
+         // On Fabric we need to disable collapsing for the background to ensure
+         // that we won't render unnecessary views due to the view flattening.
+-        collapsable: false,
++        collapsable: _reactnative().Platform.OS === 'web' ? undefined : false,
+         children: [
+             headerShown ? /*#__PURE__*/ (0, _jsxruntime().jsx)(_native.NavigationProvider, {
+                 route: route,
+diff --git a/build/react-navigation/native-stack/views/FooterComponent.js b/build/react-navigation/native-stack/views/FooterComponent.js
+index 0b5eff17098157cf841622f6327098055bb7927e..efbcf374395dab3d12800b71e615b9a30f728a61 100644
+--- a/build/react-navigation/native-stack/views/FooterComponent.js
++++ b/build/react-navigation/native-stack/views/FooterComponent.js
+@@ -36,7 +36,7 @@ function _interop_require_default(obj) {
+ }
+ function FooterComponent({ children }) {
+     return /*#__PURE__*/ (0, _jsxruntime().jsx)(_reactnativescreens().ScreenFooter, {
+-        collapsable: false,
++        collapsable: require('react-native').Platform.OS === 'web' ? undefined : false,
+         children: children
+     });
+ }
+diff --git a/build/react-navigation/stack/views/Stack/Card.js b/build/react-navigation/stack/views/Stack/Card.js
+index 07283dd8843faa61e9974127138a38da9f6cea10..4c9f14aed7282e3ab936845a7bd2aa9b6b162b3c 100644
+--- a/build/react-navigation/stack/views/Stack/Card.js
++++ b/build/react-navigation/stack/views/Stack/Card.js
+@@ -387,7 +387,7 @@ function Card({ shadowEnabled = false, gestureEnabled = true, gestureVelocityImp
+                     opacity: current
+                 },
+                 // Make sure that this view isn't removed. If this view is removed, our style with animated value won't apply
+-                collapsable: false
++                collapsable: _reactnative().Platform.OS === 'web' ? undefined : false
+             }) : null,
+             overlayEnabled ? /*#__PURE__*/ (0, _jsxruntime().jsx)(_reactnative().View, {
+                 style: [
+diff --git a/build/react-navigation/stack/views/Stack/CardA11yWrapper.js b/build/react-navigation/stack/views/Stack/CardA11yWrapper.js
+index e8ed7f2c73b8787770f50682afb63e54f2104e30..095ad52f31f1a1b6a203f88c3b7e626987974a98 100644
+--- a/build/react-navigation/stack/views/Stack/CardA11yWrapper.js
++++ b/build/react-navigation/stack/views/Stack/CardA11yWrapper.js
+@@ -98,7 +98,7 @@ const CardA11yWrapper = ({ ref, focused, active, animated, isNextScreenTranspare
+         ],
+         // Make sure this view is not removed on the new architecture, as it causes focus loss during navigation on Android.
+         // This can happen when the view flattening results in different trees - due to `overflow` style changing in a parent.
+-        collapsable: false,
++        collapsable: _reactnative().Platform.OS === 'web' ? undefined : false,
+         children: children
+     });
+ };
+diff --git a/build/views/Toast.js b/build/views/Toast.js
+index a7af7ab74bdde0e9bdf2dcc1bf340f3c230da027..310baa03343dbc36c4f30972946f5cc5e797ee6c 100644
+--- a/build/views/Toast.js
++++ b/build/views/Toast.js
+@@ -80,7 +80,7 @@ function ToastWrapper({ children }) {
+     const inTabBar = _react().default.use(_bottomtabs.BottomTabBarHeightContext);
+     const Wrapper = inTabBar ? _reactnative().View : _reactnativesafeareacontext().SafeAreaView;
+     return /*#__PURE__*/ (0, _jsxruntime().jsx)(Wrapper, {
+-        collapsable: false,
++        collapsable: _reactnative().Platform.OS === 'web' ? undefined : false,
+         style: {
+             flex: 1
+         },

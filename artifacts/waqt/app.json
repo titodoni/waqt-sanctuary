@@ -16,7 +16,7 @@
     },
     "android": {},
     "web": {
-      "favicon": "./assets/images/icon.png",
+      "favicon": "./assets/images/favicon.png",
       "output": "static"
     },
     "plugins": [
@@ -27,7 +27,8 @@
           "locationWhenInUsePermission": "waqt. uses your coordinates for prayer times, nearby mosques and Qibla. Coordinates are sent to Aladhan and OpenStreetMap for these lookups."
         }
       ],
-      "expo-sensors"
+      "expo-sensors",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

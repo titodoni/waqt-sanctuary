@@ -1,47 +1,62 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import Slider from '@react-native-community/slider';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { FocusSession, useApp } from '@/context/AppContext';
+import { FocusSession, PrayerRecord, useApp } from '@/context/AppContext';
 import { useColors } from '@/hooks/useColors';
 import { useNow } from '@/hooks/usePrayerTimes';
-import { useHeading } from '@/hooks/useHeading';
-import { formatCountdown, qiblaBearing } from '@/lib/prayer';
-import { SCRIPTURE } from '@/lib/i18n';
+import { formatCountdown } from '@/lib/prayer';
+import { DHIKR, SCRIPTURE } from '@/lib/i18n';
 import { haptic } from '@/lib/haptics';
-import { Btn, Card, F, FadeIn, ScriptureCard, Segmented, Sheet, T, useWebInsets } from '@/components/ui';
+import { Btn, Card, F, FadeIn, ND, ScriptureCard, Segmented, T, useWebInsets } from '@/components/ui';
+import { Lantern, QiblaCompass } from '@/components/prayer';
+import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 
-type Phase = 'focus' | 'cong' | 'place' | 'result';
-type Outcome = 'recorded' | 'late' | 'already' | 'outside';
+type Phase = 'focus' | 'checkin' | 'result';
+type Cong = 'solo' | 'jamaah' | null;
+type Place = 'home' | 'masjid' | null;
+const FIRST_CALL_MS = 30 * 60000;
 
 export default function FocusScreen() {
   const c = useColors();
-  const { t, focus, settings, endFocus, logFocus, addRecord, hasRecord, addNote, isRTL } = useApp();
+  const { t, focus, settings, endFocus, logFocus, saveRecord, getRecord, addNote, isRTL } = useApp();
   const { top, bottom } = useWebInsets();
+  const { width, height } = useWindowDimensions();
   const now = useNow(500);
   const [sess] = useState<FocusSession | null>(focus);
   const [phase, setPhase] = useState<Phase>('focus');
   const [tab, setTab] = useState<'timer' | 'qibla'>('timer');
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [cong, setCong] = useState<'solo' | 'jamaah' | null>(null);
-  const [outcome, setOutcome] = useState<Outcome>('recorded');
-  const [earned, setEarned] = useState(0);
+  const [verseOpen, setVerseOpen] = useState(false);
+  const [existing, setExisting] = useState<PrayerRecord | undefined>(undefined);
+  const [cong, setCong] = useState<Cong>(null);
+  const [place, setPlace] = useState<Place>(null);
+  const [final, setFinal] = useState<{ onTime: boolean; firstCall: boolean; updated: boolean; points: number } | null>(null);
+  const [minutes, setMinutes] = useState(0);
   const [note, setNote] = useState('');
   const [noteSaved, setNoteSaved] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [dhikrOpen, setDhikrOpen] = useState(false);
+  const [dhikrN, setDhikrN] = useState(0);
   const completedAtRef = useRef<number | null>(null);
 
   const complete = () => {
     if (!sess || completedAtRef.current) return;
     const at = Date.now();
     completedAtRef.current = at;
-    logFocus(Math.max(0, (Math.min(at, sess.endsAt) - sess.startedAt) / 60000));
+    const m = Math.max(0, (Math.min(at, sess.endsAt) - sess.startedAt) / 60000); // only elapsed time
+    setMinutes(Math.round(m));
+    logFocus(m, sess.startedAt);
     endFocus();
     haptic.success();
-    if (!sess.prayer || !sess.dayKey) { setOutcome('outside'); setPhase('result'); return; }
-    if (hasRecord(`${sess.dayKey}:${sess.prayer}`)) { setOutcome('already'); setPhase('result'); return; }
-    setPhase('cong');
+    if (!sess.prayer || !sess.dayKey) { setPhase('result'); return; }
+    const rec = getRecord(`${sess.dayKey}:${sess.prayer}`);
+    setExisting(rec);
+    if (rec) { setCong(rec.congregation); setPlace(rec.place); }
+    else if (sess.jumuah) { setCong('jamaah'); setPlace('masjid'); }
+    else if (settings.gender === 'sister') { setCong('solo'); setPlace('home'); }
+    else { setCong('solo'); setPlace(null); }
+    setPhase('checkin');
   };
 
   useEffect(() => {
@@ -49,25 +64,29 @@ export default function FocusScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [now, phase, sess]);
 
-  const finalize = (congregation: 'solo' | 'jamaah' | null, place: 'home' | 'masjid' | null) => {
+  const finalize = () => {
     if (!sess?.prayer || !sess.dayKey || sess.windowStart == null || sess.windowEnd == null) return;
     const at = completedAtRef.current ?? Date.now();
-    const onTime = at >= sess.windowStart && at < sess.windowEnd;
+    const onTime = existing ? existing.onTime : at >= sess.windowStart && at < sess.windowEnd;
     let points = 0;
     if (onTime) {
-      points = 10 * (congregation === 'jamaah' ? 2.7 : 1);
+      points = 10 * (cong === 'jamaah' ? 2.7 : 1);
       if (settings.gender === 'brother' && place === 'masjid') points += 15;
       if (settings.gender === 'sister' && place === 'home') points += 15;
       points = Math.round(points * 10) / 10;
     }
-    const ok = addRecord({ id: `${sess.dayKey}:${sess.prayer}`, dayKey: sess.dayKey, prayer: sess.prayer, completedAt: at, onTime, congregation, place, points });
-    setEarned(ok ? points : 0);
-    setOutcome(!ok ? 'already' : onTime ? 'recorded' : 'late');
+    const res = saveRecord({
+      id: `${sess.dayKey}:${sess.prayer}`, dayKey: sess.dayKey, prayer: sess.prayer, completedAt: at, onTime,
+      congregation: cong, place, points, jumuah: sess.jumuah || undefined, startedAt: sess.startedAt,
+    });
+    const startRef = existing?.startedAt ?? (existing ? existing.completedAt : sess.startedAt);
+    const firstCall = onTime && startRef >= sess.windowStart && startRef - sess.windowStart <= FIRST_CALL_MS;
+    setFinal({ onTime, firstCall, updated: res === 'updated', points: onTime ? points : 0 });
     setPhase('result');
     haptic.success();
   };
 
-  const exit = () => router.canGoBack() ? router.back() : router.replace('/');
+  const exit = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   if (!sess) {
     return (
@@ -83,71 +102,124 @@ export default function FocusScreen() {
   const pName = sess.prayer ? (sess.jumuah ? t('jumuah') : t(sess.prayer)) : t('khushu');
   const total = sess.endsAt - sess.startedAt;
   const remain = Math.max(0, sess.endsAt - now);
-  const frac = 1 - remain / total;
+  const ringSize = Math.min(250, width - 110, Math.max(170, height * 0.3));
+
+  if (phase === 'focus') {
+    return (
+      <View style={{ flex: 1, backgroundColor: c.background, paddingTop: top + 10 }} testID="focus-screen">
+        <View style={[styles.topRow, { paddingHorizontal: 20 }]}>
+          <T variant="small" color={c.primary} style={{ fontFamily: F.medium }}>{t('khushu')} · {pName}</T>
+          <Pressable onPress={exit} hitSlop={10} testID="focus-leave" accessibilityRole="button">
+            <T variant="small">{t('leaveOpen')}</T>
+          </Pressable>
+        </View>
+        <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
+          <Segmented testID="focus-mode" value={tab} onChange={setTab} options={[{ key: 'timer', label: t('timer') }, { key: 'qibla', label: t('qibla') }]} />
+        </View>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, gap: 16, alignItems: 'center' }} showsVerticalScrollIndicator={false}>
+          {tab === 'timer' ? (
+            <FadeIn style={{ alignItems: 'center', gap: 16, alignSelf: 'stretch' }}>
+              <FocusRing size={ringSize} fraction={remain / total} label={formatCountdown(remain)} sub={t('remaining')} />
+              <Pressable onPress={() => { haptic.tap(); setVerseOpen((v) => !v); }} testID="verse-toggle" style={styles.linkRow} accessibilityRole="button">
+                <MaterialCommunityIcons name="book-open-variant" size={15} color={c.primary} />
+                <T variant="small" color={c.primary} style={{ fontFamily: F.medium }}>{verseOpen ? t('hideVerse') : t('readMore')}</T>
+              </Pressable>
+              {verseOpen ? (
+                <FadeIn style={{ alignSelf: 'stretch', gap: 10 }}>
+                  <ScriptureCard s={SCRIPTURE.muminun1} testID="scripture-muminun" />
+                  <ScriptureCard s={SCRIPTURE.muslim482} testID="scripture-muslim482" />
+                </FadeIn>
+              ) : null}
+            </FadeIn>
+          ) : (
+            <FadeIn style={{ alignItems: 'center', gap: 10, alignSelf: 'stretch' }}>
+              <View style={[styles.mini, { borderColor: c.border, backgroundColor: c.card }]} testID="qibla-mini-timer">
+                <MaterialCommunityIcons name="timer-outline" size={14} color={c.primary} />
+                <T variant="small" color={c.foreground} style={{ fontVariant: ['tabular-nums'], fontFamily: F.medium }}>{formatCountdown(remain)}</T>
+              </View>
+              <QiblaCompass size={Math.min(230, width - 120)} />
+            </FadeIn>
+          )}
+        </ScrollView>
+        <View style={[styles.footer, { paddingBottom: bottom + 14, borderTopColor: c.border, backgroundColor: c.background }]}>
+          <Btn label={t('checkInCta')} onPress={complete} testID="finish-early" icon={<Feather name="check" size={18} color={c.primaryForeground} />} />
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }} testID="focus-screen">
-      <ScrollView contentContainerStyle={{ paddingTop: top + 16, paddingBottom: bottom + 30, paddingHorizontal: 22, gap: 20 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <View style={styles.topRow}>
-          <T variant="label" color={c.primary}>{t('khushu')} · {pName}</T>
-        </View>
-
-        {phase === 'focus' ? (
-          <>
-            <Segmented testID="focus-mode" value={tab} onChange={setTab} options={[{ key: 'timer', label: t('timer') }, { key: 'qibla', label: t('qibla') }]} />
-            {tab === 'timer' ? (
-              <FadeIn style={{ alignItems: 'center', gap: 22 }}>
-                <View style={{ width: 250, height: 250, alignItems: 'center', justifyContent: 'center' }}>
-                  <Svg width={250} height={250} style={StyleSheet.absoluteFill}>
-                    <Circle cx={125} cy={125} r={112} stroke={c.border} strokeWidth={2} fill="none" />
-                    <Circle cx={125} cy={125} r={112} stroke={c.primary} strokeWidth={3} fill="none" strokeLinecap="round"
-                      strokeDasharray={`${2 * Math.PI * 112}`} strokeDashoffset={2 * Math.PI * 112 * (1 - frac)} transform="rotate(-90 125 125)" />
-                  </Svg>
-                  <T variant="number" style={{ fontSize: 52, textAlign: 'center' }}>{formatCountdown(remain)}</T>
-                  <T variant="label">{t('remaining')}</T>
-                </View>
-                <ScriptureCard s={SCRIPTURE.muminun1} testID="scripture-muminun" />
-                <ScriptureCard s={SCRIPTURE.muslim482} testID="scripture-muslim482" />
-              </FadeIn>
-            ) : (
-              <Qibla />
-            )}
-            <Btn kind="outline" label={t('finishEarly')} onPress={() => setConfirmOpen(true)} testID="finish-early" />
-          </>
-        ) : phase === 'cong' ? (
-          <FadeIn style={{ gap: 14 }}>
-            <T variant="display">{t('checkInTitle')}</T>
-            <View style={styles.twoUp}>
-              <ChoiceTile testID="checkin-solo" title={t('solo')} meta="x1.0" icon="account-outline" onPress={() => { setCong('solo'); setPhase('place'); }} />
-              <ChoiceTile testID="checkin-jamaah" title={t('jamaah')} meta="x2.7" icon="account-group-outline" onPress={() => { setCong('jamaah'); setPhase('place'); }} />
+      <KeyboardAwareScrollViewCompat contentContainerStyle={{ paddingTop: top + 16, paddingBottom: bottom + 30, paddingHorizontal: 22, gap: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        {phase === 'checkin' ? (
+          <FadeIn style={{ gap: 16 }}>
+            <View style={{ alignItems: 'center' }}><Lantern size={44} /></View>
+            <T variant="display" style={{ textAlign: 'center', fontSize: 28 }}>{t('withWhom')}</T>
+            <T variant="small" style={{ textAlign: 'center' }}>{pName}</T>
+            <View style={styles.choiceRow}>
+              <ChoiceTile testID="checkin-solo" title={t('solo')} icon="account-outline" on={cong === 'solo'} onPress={() => setCong('solo')} />
+              <ChoiceTile testID="checkin-jamaah" title={t('jamaah')} icon="account-group-outline" on={cong === 'jamaah'} onPress={() => setCong('jamaah')} />
             </View>
-            <Btn kind="ghost" label={t('skip')} onPress={() => finalize(null, null)} testID="checkin-skip" />
-            <T variant="small" style={{ textAlign: 'center' }}>{t('indexNote')}</T>
-          </FadeIn>
-        ) : phase === 'place' ? (
-          <FadeIn style={{ gap: 14 }}>
-            <T variant="display">{t('whereTitle')}</T>
-            <View style={styles.twoUp}>
-              <ChoiceTile testID="checkin-home" title={t('home')} meta={settings.gender === 'sister' ? '+15' : ''} icon="home-outline" onPress={() => finalize(cong, 'home')} />
-              <ChoiceTile testID="checkin-masjid" title={t('masjid')} meta={settings.gender === 'brother' ? '+15' : ''} icon="mosque" onPress={() => finalize(cong, 'masjid')} />
+            <T variant="small">{t('whereTitle')}</T>
+            <View style={styles.choiceRow}>
+              <ChoiceTile testID="checkin-home" title={t('home')} icon="home-outline" on={place === 'home'} onPress={() => setPlace(place === 'home' ? null : 'home')} />
+              <ChoiceTile testID="checkin-masjid" title={t('masjid')} icon="mosque" on={place === 'masjid'} onPress={() => setPlace(place === 'masjid' ? null : 'masjid')} />
             </View>
-            <Btn kind="ghost" label={t('skip')} onPress={() => finalize(cong, null)} testID="place-skip" />
+            <Btn label={existing ? t('updateCheckIn') : t('saveCheckIn')} onPress={finalize} testID="checkin-save" />
             <T variant="small" style={{ textAlign: 'center' }}>{t('indexNote')}</T>
           </FadeIn>
         ) : (
           <FadeIn style={{ gap: 16 }}>
-            <View style={{ alignItems: 'center', gap: 10, paddingVertical: 12 }}>
-              <View style={[styles.doneMark, { borderColor: c.primary, backgroundColor: c.primarySoft }]}>
-                <Feather name={outcome === 'recorded' ? 'check' : 'feather'} size={28} color={c.primary} />
-              </View>
-              <T variant="title" style={{ textAlign: 'center' }}>
-                {outcome === 'recorded' ? t('recorded') : outcome === 'late' ? t('recordedLate') : outcome === 'already' ? t('alreadyRecorded') : t('outsideWindow')}
-              </T>
-              {outcome === 'recorded' && earned > 0 ? <T variant="label" color={c.primary}>{t('indexEarned', { n: earned })}</T> : null}
-              <T variant="small" style={{ textAlign: 'center' }}>{t('indexNote')}</T>
+            <View style={{ alignItems: 'center', gap: 4 }}>
+              <Lantern size={64} />
+              <T variant="display" style={{ textAlign: 'center', fontSize: 28 }}>{final ? t('sirajTitle') : t('khushu')}</T>
+              <T variant="small" style={{ textAlign: 'center' }}>{t('focusEarned', { n: minutes })}</T>
             </View>
+            {final ? (
+              <View style={styles.summary} testID="checkin-summary">
+                {final.firstCall ? <Tag label={t('firstCall')} tone="gold" /> : <Tag label={final.onTime ? t('inTime') : t('afterWindow')} tone={final.onTime ? 'sage' : 'plain'} />}
+                {cong === 'jamaah' ? <Tag label={t('jamaah')} tone="plain" /> : null}
+                {place === 'masjid' ? <Tag label={t('masjid')} tone="plain" /> : null}
+              </View>
+            ) : (
+              <T variant="small" style={{ textAlign: 'center' }}>{t('outsideWindow')}</T>
+            )}
+            {final?.updated ? <T variant="small" color={c.sage} style={{ textAlign: 'center' }}>{t('checkInUpdated')}</T> : null}
+
+            <Card style={{ gap: 12 }}>
+              <Pressable onPress={() => { haptic.tap(); setDhikrOpen((v) => !v); }} style={styles.linkRow} testID="dhikr-toggle" accessibilityRole="button">
+                <MaterialCommunityIcons name="moon-waning-crescent" size={16} color={c.primary} />
+                <T style={{ flex: 1, fontFamily: F.medium }}>{t('dhikrOpen')}</T>
+                <Feather name={dhikrOpen ? 'chevron-up' : 'chevron-down'} size={16} color={c.mutedForeground} />
+              </Pressable>
+              {dhikrOpen ? (
+                dhikrN < 3 ? (
+                  <Pressable testID="dhikr-tap" onPress={() => { haptic.soft(); setDhikrN((n) => n + 1); }} style={[styles.dhikr, { borderColor: c.border }]} accessibilityRole="button">
+                    <T style={{ fontFamily: F.arabic, fontSize: 26, lineHeight: 48, textAlign: 'center', writingDirection: 'rtl' }}>{DHIKR.istighfar}</T>
+                    <T variant="small" style={{ textAlign: 'center' }}>{t('dhikrTap')} · {t('dhikrCount', { n: dhikrN })}</T>
+                  </Pressable>
+                ) : (
+                  <FadeIn style={[styles.dhikr, { borderColor: c.border }]}>
+                    <T style={{ fontFamily: F.arabic, fontSize: 21, lineHeight: 42, textAlign: 'center', writingDirection: 'rtl' }}>{DHIKR.salam}</T>
+                    {settings.lang !== 'ar' ? <T variant="small" style={{ textAlign: 'center', fontStyle: 'italic' }}>{t('dhikrMeaning')}</T> : null}
+                    <T variant="small" color={c.primary} style={{ textAlign: 'center' }}>{DHIKR.source[settings.lang]}</T>
+                  </FadeIn>
+                )
+              ) : null}
+            </Card>
+
+            {final ? (
+              <View style={{ gap: 6 }}>
+                <Pressable onPress={() => setDetailsOpen((v) => !v)} testID="details-toggle" style={styles.linkRow} accessibilityRole="button">
+                  <T variant="small" color={c.mutedForeground} style={{ fontFamily: F.medium }}>{detailsOpen ? t('hideDetails') : t('details')}</T>
+                  <Feather name={detailsOpen ? 'chevron-up' : 'chevron-down'} size={14} color={c.mutedForeground} />
+                </Pressable>
+                {detailsOpen ? <T variant="small">{t('detailsBody', { n: final.points })}</T> : null}
+              </View>
+            ) : null}
+
             <Card style={{ gap: 10 }}>
-              <T variant="label">{t('muhasabah')}</T>
+              <T variant="small">{t('muhasabah')}</T>
               <TextInput
                 testID="muhasabah-input"
                 value={note}
@@ -157,105 +229,78 @@ export default function FocusScreen() {
                 multiline
                 style={[styles.input, { color: c.foreground, borderColor: c.border, backgroundColor: c.background, fontFamily: isRTL ? F.arabic : F.body, textAlign: isRTL ? 'right' : 'left' }]}
               />
-              {noteSaved ? <T variant="small" color={c.calm}>{t('savedPrivately')}</T> : (
+              {noteSaved ? <T variant="small" color={c.sage}>{t('savedPrivately')}</T> : (
                 <Btn kind="ghost" label={t('save')} disabled={!note.trim()} onPress={() => { addNote(note.trim(), sess.prayer); setNoteSaved(true); haptic.success(); }} testID="muhasabah-save" />
               )}
             </Card>
             <Btn label={t('done')} onPress={exit} testID="checkin-done" />
           </FadeIn>
         )}
-      </ScrollView>
-
-      <Sheet visible={confirmOpen} onClose={() => setConfirmOpen(false)} testID="finish-sheet">
-        <T variant="title">{t('finishEarlyQ')}</T>
-        <T variant="small">{t('finishEarlyBody')}</T>
-        <Btn label={t('yesFinish')} onPress={() => { setConfirmOpen(false); complete(); }} testID="finish-confirm" />
-        <Btn kind="ghost" label={t('keepGoing')} onPress={() => setConfirmOpen(false)} testID="finish-cancel" />
-      </Sheet>
+      </KeyboardAwareScrollViewCompat>
     </View>
   );
 }
 
-function ChoiceTile({ title, meta, icon, onPress, testID }: { title: string; meta: string; icon: keyof typeof MaterialCommunityIcons.glyphMap; onPress: () => void; testID: string }) {
+function FocusRing({ size, fraction, label, sub }: { size: number; fraction: number; label: string; sub: string }) {
   const c = useColors();
+  const r = size / 2 - 10;
+  const circ = 2 * Math.PI * r;
+  const f = Math.min(1, Math.max(0, fraction));
+  const breathe = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(breathe, { toValue: 1, duration: 4000, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
+      Animated.timing(breathe, { toValue: 0, duration: 4000, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [breathe]);
   return (
-    <Pressable testID={testID} onPress={() => { haptic.firm(); onPress(); }}
-      style={({ pressed }) => [styles.tile, { backgroundColor: pressed ? c.primarySoft : c.card, borderColor: pressed ? c.primary : c.border, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
-      <MaterialCommunityIcons name={icon} size={30} color={c.primary} />
-      <T variant="title" style={{ textAlign: 'center' }}>{title}</T>
-      {meta ? <T variant="label" color={c.primary} style={{ textAlign: 'center' }}>{meta}</T> : null}
-    </Pressable>
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="timer" accessibilityLabel={`${label} ${sub}`}>
+      <Animated.View style={{ position: 'absolute', width: size * 0.82, height: size * 0.82, borderRadius: size, backgroundColor: c.primary,
+        opacity: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.05, 0.13] }), transform: [{ scale: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.88, 1.06] }) }] }} />
+      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={c.border} strokeWidth={2} fill="none" />
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={c.gold} strokeWidth={4} fill="none" strokeLinecap="round"
+          strokeDasharray={`${circ}`} strokeDashoffset={circ * (1 - f)} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+      </Svg>
+      <T variant="number" style={{ fontSize: Math.round(size * 0.19), lineHeight: Math.round(size * 0.24), textAlign: 'center' }}>{label}</T>
+      <T variant="small" style={{ textAlign: 'center' }}>{sub}</T>
+    </View>
   );
 }
 
-function Qibla() {
+function Tag({ label, tone }: { label: string; tone: 'gold' | 'sage' | 'plain' }) {
   const c = useColors();
-  const { t, settings } = useApp();
-  const bearing = qiblaBearing(settings.location.lat, settings.location.lng);
-  const { source, heading, setManual } = useHeading(true);
-  const rot = useRef(new Animated.Value(0)).current;
-  const last = useRef(0);
-  useEffect(() => {
-    // unwrap to avoid spinning the long way round
-    let target = -heading;
-    while (target - last.current > 180) target -= 360;
-    while (target - last.current < -180) target += 360;
-    last.current = target;
-    Animated.timing(rot, { toValue: target, duration: 160, useNativeDriver: Platform.OS !== 'web' }).start();
-  }, [heading, rot]);
-  const diff = Math.abs((((bearing - heading) % 360) + 540) % 360 - 180);
-  const aligned = diff < 5;
-  const alignedRef = useRef(false);
-  useEffect(() => {
-    if (aligned && !alignedRef.current) haptic.success();
-    alignedRef.current = aligned;
-  }, [aligned]);
-
+  const col = tone === 'gold' ? c.primary : tone === 'sage' ? c.sage : c.foreground;
   return (
-    <FadeIn style={{ alignItems: 'center', gap: 16 }}>
-      <View style={styles.compassWrap} testID="qibla-compass">
-        <View style={[styles.pointer, { borderBottomColor: aligned ? c.primary : c.foreground }]} />
-        <Animated.View style={[styles.dial, { borderColor: c.border, backgroundColor: c.card, transform: [{ rotate: rot.interpolate({ inputRange: [-360, 360], outputRange: ['-360deg', '360deg'] }) }] }]}>
-          {['N', 'E', 'S', 'W'].map((d, i) => (
-            <View key={d} style={[StyleSheet.absoluteFill, { alignItems: 'center', transform: [{ rotate: `${i * 90}deg` }] }]}>
-              <T variant="label" color={d === 'N' ? c.destructive : c.mutedForeground} style={{ marginTop: 10, letterSpacing: 0 }}>{d}</T>
-            </View>
-          ))}
-          <View style={[StyleSheet.absoluteFill, { alignItems: 'center', transform: [{ rotate: `${bearing}deg` }] }]}>
-            <View style={[styles.kaaba, { backgroundColor: c.primary }]} />
-            <View style={[styles.needle, { backgroundColor: c.primary }]} />
-          </View>
-        </Animated.View>
-      </View>
-      <T variant="title" style={{ textAlign: 'center' }}>{t('qiblaBearing', { d: Math.round(bearing) })}</T>
-      <T variant="small" style={{ textAlign: 'center' }}>
-        {t('heading', { d: Math.round(heading) })} · {source === 'sensor' ? t('sensorSource') : t('manualSource')}
-      </T>
-      <T variant="small" color={aligned ? c.primary : c.mutedForeground} style={{ textAlign: 'center', fontFamily: F.medium }}>
-        {aligned ? t('aligned') : t('turnToward')}
-      </T>
-      {source === 'manual' ? (
-        <View style={{ alignSelf: 'stretch', gap: 6 }}>
-          <T variant="small">{t('sensorUnavailable')}</T>
-          <Slider testID="heading-slider" minimumValue={0} maximumValue={359} step={1} value={heading} onValueChange={setManual}
-            minimumTrackTintColor={c.primary} maximumTrackTintColor={c.border} thumbTintColor={c.primary} />
-        </View>
-      ) : null}
-      <T variant="small" style={{ textAlign: 'center', fontSize: 11 }}>{t('compassDisclaimer')}</T>
-    </FadeIn>
+    <View style={[styles.tag, { borderColor: tone === 'plain' ? c.border : col }]}>
+      <T variant="small" color={col} style={{ fontFamily: F.medium }}>{label}</T>
+    </View>
+  );
+}
+
+function ChoiceTile({ title, icon, on, onPress, testID }: { title: string; icon: keyof typeof MaterialCommunityIcons.glyphMap; on: boolean; onPress: () => void; testID: string }) {
+  const c = useColors();
+  return (
+    <Pressable testID={testID} onPress={() => { haptic.tap(); onPress(); }} accessibilityRole="button" accessibilityState={{ selected: on }}
+      style={({ pressed }) => [styles.tile, { backgroundColor: on ? c.primarySoft : c.card, borderColor: on ? c.primary : c.border, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
+      <MaterialCommunityIcons name={icon} size={24} color={on ? c.primary : c.mutedForeground} />
+      <T style={{ textAlign: 'center', fontFamily: F.medium }} color={on ? c.foreground : c.mutedForeground}>{title}</T>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 30 },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  twoUp: { flexDirection: 'row', gap: 12 },
-  tile: { flex: 1, borderWidth: 1, borderRadius: 22, paddingVertical: 26, alignItems: 'center', gap: 8 },
-  doneMark: { width: 64, height: 64, borderRadius: 32, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  mini: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  footer: { paddingHorizontal: 20, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  choiceRow: { flexDirection: 'row', gap: 12 },
+  tile: { flex: 1, borderWidth: 1, borderRadius: 20, paddingVertical: 18, alignItems: 'center', gap: 6 },
+  summary: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
+  tag: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
+  dhikr: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, padding: 16, gap: 6 },
   input: { minHeight: 80, borderWidth: 1, borderRadius: 14, padding: 12, fontSize: 15, textAlignVertical: 'top' },
-  compassWrap: { width: 260, height: 274, alignItems: 'center', justifyContent: 'flex-end' },
-  pointer: { position: 'absolute', top: 0, width: 0, height: 0, borderLeftWidth: 8, borderRightWidth: 8, borderBottomWidth: 12, borderLeftColor: 'transparent', borderRightColor: 'transparent' },
-  dial: { width: 260, height: 260, borderRadius: 130, borderWidth: 1, direction: 'ltr' },
-  kaaba: { width: 16, height: 16, borderRadius: 3, marginTop: 34 },
-  needle: { width: 2, height: 80, opacity: 0.5 },
 });

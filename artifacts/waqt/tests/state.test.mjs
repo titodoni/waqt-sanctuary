@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { dedupeFocusLog, dedupeRecords, normalizeRest, overlapsRest, toggleRest, upsertRecord } from '../lib/state.ts';
+
+const original = {
+  id: '2026-12-07:dhuhr', dayKey: '2026-12-07', prayer: 'dhuhr',
+  completedAt: 100, startedAt: 50, onTime: true,
+  congregation: 'solo', place: 'home', points: 10,
+};
+
+test('re-logging updates one prayer without adding points or changing original timing', () => {
+  const saved = upsertRecord([original], {
+    ...original, completedAt: 1000, startedAt: 900,
+    congregation: 'jamaah', place: 'masjid', points: 42, jumuah: true,
+  }, 1100);
+  assert.equal(saved.result, 'updated');
+  assert.equal(saved.records.length, 1);
+  assert.equal(saved.records[0].points, 42);
+  assert.equal(saved.records[0].completedAt, 100);
+  assert.equal(saved.records[0].startedAt, 50);
+  assert.equal(saved.records[0].congregation, 'jamaah');
+  assert.equal(saved.records[0].jumuah, true);
+  assert.equal(original.points, 10);
+});
+
+test('updating a late prayer cannot turn it into an on-time reward', () => {
+  const saved = upsertRecord([{ ...original, onTime: false, points: 0 }], {
+    ...original, onTime: true, points: 42,
+  }, 200);
+  assert.equal(saved.records[0].onTime, false);
+  assert.equal(saved.records[0].points, 0);
+});
+
+test('repeated rest activation creates one open interval and can be closed', () => {
+  const once = toggleRest([], true, 10);
+  const twice = toggleRest(once, true, 20);
+  assert.deepEqual(twice, [{ start: 10, end: null }]);
+  assert.deepEqual(toggleRest(twice, false, 30), [{ start: 10, end: 30 }]);
+  assert.deepEqual(once, [{ start: 10, end: null }]);
+});
+
+test('rest overlap respects exact boundaries', () => {
+  const rest = [{ start: 10, end: 20 }];
+  assert.equal(overlapsRest(rest, 20, 30, 100), false);
+  assert.equal(overlapsRest(rest, 0, 10, 100), false);
+  assert.equal(overlapsRest(rest, 15, 30, 100), true);
+  assert.equal(overlapsRest([{ start: 10, end: null }], 15, 30, 25), true);
+});
+
+test('deduplication preserves distinct prayers, legacy focus history, and closed rest periods', () => {
+  assert.equal(dedupeRecords([original, original, { ...original, id: '2026-12-07:asr', prayer: 'asr' }]).length, 2);
+  assert.equal(dedupeFocusLog([
+    { at: 1, minutes: 5, session: 1 }, { at: 2, minutes: 5, session: 1 },
+    { at: 3, minutes: 5 }, { at: 4, minutes: 5 },
+  ]).length, 3);
+  assert.deepEqual(normalizeRest([
+    { start: 1, end: 2 }, { start: 3, end: null }, { start: 4, end: null },
+  ]), [{ start: 1, end: 2 }, { start: 3, end: null }]);
+});

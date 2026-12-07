@@ -1,0 +1,60 @@
+import type { FocusLog, PrayerRecord, RestInterval } from '@/context/AppContext';
+
+/** Pure state helpers: deterministic, side-effect free, easy to unit test. */
+
+/** Keep the first record per id; never drops distinct history. */
+export function dedupeRecords(records: PrayerRecord[]): PrayerRecord[] {
+  const seen = new Set<string>();
+  return records.filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)));
+}
+
+/** Keep one log per focus session (legacy entries without a session id are kept). */
+export function dedupeFocusLog(log: FocusLog[]): FocusLog[] {
+  const seen = new Set<number>();
+  return log.filter((f) => (f.session == null ? true : seen.has(f.session) ? false : (seen.add(f.session), true)));
+}
+
+/** Collapse repeated open rest intervals into the earliest one. Closed intervals are untouched. */
+export function normalizeRest(rest: RestInterval[]): RestInterval[] {
+  let openSeen = false;
+  return rest.filter((r) => {
+    if (r.end !== null) return true;
+    if (openSeen) return false;
+    openSeen = true;
+    return true;
+  });
+}
+
+/** Enable/disable rest without stacking duplicate open intervals. */
+export function toggleRest(rest: RestInterval[], on: boolean, now: number): RestInterval[] {
+  const next = [...rest];
+  const open = next.findIndex((r) => r.end === null);
+  if (on) { if (open < 0) next.push({ start: now, end: null }); }
+  else if (open >= 0) next[open] = { ...next[open], end: now };
+  return next;
+}
+
+/**
+ * Insert, or honestly update the existing record for the same prayer.
+ * Original completion time and on-time status are preserved; points are replaced, never added.
+ */
+export function upsertRecord(records: PrayerRecord[], r: PrayerRecord, now: number): { records: PrayerRecord[]; result: 'added' | 'updated' } {
+  const i = records.findIndex((x) => x.id === r.id);
+  if (i < 0) return { records: [...records, r], result: 'added' };
+  const old = records[i];
+  const next = [...records];
+  next[i] = {
+    ...old,
+    congregation: r.congregation,
+    place: r.place,
+    jumuah: r.jumuah ?? old.jumuah,
+    points: old.onTime ? r.points : 0,
+    updatedAt: now,
+  };
+  return { records: next, result: 'updated' };
+}
+
+/** True if any rest interval overlaps [d0, d1). */
+export function overlapsRest(rest: RestInterval[], d0: number, d1: number, now: number) {
+  return rest.some((r) => r.start < d1 && (r.end ?? now) > d0);
+}

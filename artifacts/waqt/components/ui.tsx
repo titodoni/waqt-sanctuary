@@ -18,6 +18,14 @@ export const F = {
   arabicBold: 'NotoNaskhArabic_600SemiBold',
 };
 
+/** Native driver only where supported; web falls back to JS animation without warnings. */
+export const ND = Platform.OS !== 'web';
+
+/** Direction: native uses style.direction, web uses the dir attribute (style direction is invalid there). */
+export function dirProps(isRTL: boolean): { style?: ViewStyle; dir?: 'rtl' | 'ltr' } {
+  return Platform.OS === 'web' ? { dir: isRTL ? 'rtl' : 'ltr' } : { style: { direction: isRTL ? 'rtl' : 'ltr' } };
+}
+
 type Variant = 'display' | 'title' | 'body' | 'small' | 'label' | 'number';
 
 export function T({
@@ -145,15 +153,15 @@ export function Sheet({ visible, onClose, children, testID, scroll }: {
   const { bottom } = useWebInsets();
   const y = useRef(new Animated.Value(40)).current;
   useEffect(() => {
-    if (visible) { y.setValue(40); Animated.spring(y, { toValue: 0, useNativeDriver: true, damping: 18 }).start(); }
+    if (visible) { y.setValue(40); Animated.spring(y, { toValue: 0, useNativeDriver: ND, damping: 18 }).start(); }
   }, [visible, y]);
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={{ flex: 1, justifyContent: 'flex-end', direction: isRTL ? 'rtl' : 'ltr' }}>
+      <View {...({ dir: dirProps(isRTL).dir } as object)} style={[{ flex: 1, justifyContent: 'flex-end' }, dirProps(isRTL).style]}>
         <Pressable testID={`${testID}-scrim`} style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]} onPress={onClose} />
         <Animated.View testID={testID} style={[styles.sheet, { backgroundColor: c.card, borderColor: c.border, paddingBottom: bottom + 20, transform: [{ translateY: y }] }]}>
           <View style={[styles.handle, { backgroundColor: c.faint }]} />
-          {scroll ? <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ gap: 14 }} showsVerticalScrollIndicator={false}>{children}</ScrollView> : <View style={{ gap: 14 }}>{children}</View>}
+          {scroll ? <ScrollView style={{ maxHeight: 600 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14 }} showsVerticalScrollIndicator={false}>{children}</ScrollView> : <View style={{ gap: 14 }}>{children}</View>}
         </Animated.View>
       </View>
     </Modal>
@@ -169,7 +177,7 @@ export function ScriptureCard({ s, testID }: { s: Scripture; testID?: string }) 
       <Text style={{ fontFamily: F.arabic, fontSize: 22, lineHeight: 42, color: c.foreground, textAlign: 'center', writingDirection: 'rtl' }}>{s.arabic}</Text>
       {lang !== 'ar' ? <T variant="small" style={{ textAlign: 'center', fontStyle: 'italic' }} color={c.secondaryForeground}>{s.meaning[lang]}</T> : null}
       {lang !== 'en' ? <T variant="small" style={{ textAlign: 'center' }}>{s.meaning.en}</T> : null}
-      <T variant="label" color={c.primary} style={{ textAlign: 'center', fontSize: 10.5 }}>{s.source[lang]}</T>
+      <T variant="small" color={c.primary} style={{ textAlign: 'center', fontSize: 11, fontFamily: lang === 'ar' ? F.arabicBold : F.medium }}>{s.source[lang]}</T>
     </View>
   );
 }
@@ -179,8 +187,8 @@ export function Skeleton({ h, w, style }: { h: number; w?: number | `${number}%`
   const o = useRef(new Animated.Value(0.4)).current;
   useEffect(() => {
     const loop = Animated.loop(Animated.sequence([
-      Animated.timing(o, { toValue: 0.9, duration: 900, useNativeDriver: true }),
-      Animated.timing(o, { toValue: 0.4, duration: 900, useNativeDriver: true }),
+      Animated.timing(o, { toValue: 0.9, duration: 900, useNativeDriver: ND }),
+      Animated.timing(o, { toValue: 0.4, duration: 900, useNativeDriver: ND }),
     ]));
     loop.start();
     return () => loop.stop();
@@ -191,7 +199,7 @@ export function Skeleton({ h, w, style }: { h: number; w?: number | `${number}%`
 export function FadeIn({ children, delay = 0, style }: { children: React.ReactNode; delay?: number; style?: StyleProp<ViewStyle> }) {
   const o = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.timing(o, { toValue: 1, duration: 520, delay, useNativeDriver: true }).start();
+    Animated.timing(o, { toValue: 1, duration: 520, delay, useNativeDriver: ND }).start();
   }, [o, delay]);
   return (
     <Animated.View style={[style, { opacity: o, transform: [{ translateY: o.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }]}>

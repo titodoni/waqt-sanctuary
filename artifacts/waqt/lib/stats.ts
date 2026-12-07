@@ -1,7 +1,9 @@
 import { civilKey, DAY_MS, PRAYERS, PrayerKey } from '@/lib/prayer';
 import type { FocusLog, PrayerRecord, RestInterval } from '@/context/AppContext';
+import { dedupeFocusLog, dedupeRecords, overlapsRest } from '@/lib/state';
 
-export interface DayCell { key: string; onTime: number; excused: boolean; inactive: boolean; isToday: boolean }
+export type CellPrayer = 'onTime' | 'late' | null;
+export interface DayCell { key: string; date: number; onTime: number; excused: boolean; inactive: boolean; isToday: boolean; prayers: Record<PrayerKey, CellPrayer> }
 export interface StatsResult {
   onTimePct: number;
   eligible: number;
@@ -26,14 +28,15 @@ export function computeStats(input: StatsInput, now: number): StatsResult {
   const today0 = startOfDay(now);
   const firstDay0 = startOfDay(input.firstUseAt);
   const byDay = new Map<string, PrayerRecord[]>();
-  input.records.forEach((r) => {
+  const records = dedupeRecords(input.records);
+  const focusLog = dedupeFocusLog(input.focusLog);
+  records.forEach((r) => {
     const list = byDay.get(r.dayKey) ?? [];
     list.push(r);
     byDay.set(r.dayKey, list);
   });
   const excusedDay = (d0: number) => {
-    const d1 = d0 + DAY_MS;
-    return input.rest.some((r) => r.start < d1 && (r.end ?? now) > d0);
+    return overlapsRest(input.rest, d0, d0 + DAY_MS, now);
   };
 
   const grid: DayCell[] = [];
@@ -50,8 +53,12 @@ export function computeStats(input: StatsInput, now: number): StatsResult {
     const isToday = i === 0;
     const inactive = day0 < firstDay0;
     const excused = !inactive && excusedDay(day0);
-    const onTime = recs.filter((r) => r.onTime).length;
-    grid.push({ key, onTime, excused, inactive, isToday });
+    // Excused days are shown only as rest: their records stay in history but are never represented as prayed.
+    const shown = excused ? [] : recs;
+    const onTime = shown.filter((r) => r.onTime).length;
+    const prayers = {} as Record<PrayerKey, CellPrayer>;
+    PRAYERS.forEach((p) => { const r = shown.find((x) => x.prayer === p); prayers[p] = r ? (r.onTime ? 'onTime' : 'late') : null; });
+    grid.push({ key, date: day0, onTime, excused, inactive, isToday, prayers });
     if (inactive || excused) continue;
     onTimeCount += onTime;
     PRAYERS.forEach((p) => {
@@ -82,11 +89,14 @@ export function computeStats(input: StatsInput, now: number): StatsResult {
     eligible,
     onTimeCount,
     perPrayer,
-    reclaimedMin: Math.round(input.focusLog.reduce((a, f) => a + f.minutes, 0)),
-    indexTotal: Math.round(input.records.reduce((a, r) => a + r.points, 0) * 10) / 10,
+    reclaimedMin: Math.round(focusLog.reduce((a, f) => a + f.minutes, 0)),
+    indexTotal: Math.round(records.reduce((a, r) => {
+      const d0 = startOfDay(new Date(`${r.dayKey}T12:00:00`).getTime());
+      return excusedDay(d0) ? a : a + r.points;
+    }, 0) * 10) / 10,
     streak,
     grid,
-    hasAny: input.records.length > 0 || input.focusLog.length > 0,
+    hasAny: records.length > 0 || focusLog.length > 0,
   };
 }
 

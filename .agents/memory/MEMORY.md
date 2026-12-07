@@ -1,1 +1,1 @@
-- [waqt. product principles](waqt-product.md) — private, anti-riyaa prayer companion; strict three-tab scope and honest device-limit disclosures.
+- [waqt. product principles](waqt-product.md) — calm private prayer companion; strict three-tab scope, plain privacy language, and honest device-limit disclosures.

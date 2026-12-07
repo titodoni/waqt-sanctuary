@@ -26,12 +26,18 @@ export const METHODS: { id: number; name: string }[] = [
   { id: 23, name: 'Jordan' },
 ];
 
-type TimeKey = PrayerKey | 'sunrise';
+export const METHOD_SHORT: Record<number, string> = {
+  20: 'KEMENAG', 17: 'JAKIM', 11: 'MUIS', 3: 'MWL', 2: 'ISNA', 4: 'Umm al-Qura', 5: 'Egypt GAS', 1: 'Karachi',
+  8: 'Gulf', 9: 'Kuwait', 10: 'Qatar', 16: 'Dubai', 13: 'Diyanet', 12: 'UOIF', 15: 'MCW', 21: 'Morocco', 23: 'Jordan',
+};
+
+export type TimeKey = PrayerKey | 'sunrise';
 
 export interface DayTimes {
   dateKey: string; // YYYY-MM-DD in the location's timezone
   weekday: string; // English weekday from Aladhan
   hijri: string;
+  hijriAr?: string;
   gregorian: string;
   timezone: string;
   times: Record<TimeKey, number>;
@@ -77,6 +83,7 @@ export async function fetchDay(lat: number, lng: number, method: number, ts: num
       dateKey: `${yyyy}-${mm}-${dd}`,
       weekday: d.date.gregorian.weekday?.en ?? '',
       hijri: `${d.date.hijri.day} ${d.date.hijri.month.en} ${d.date.hijri.year}`,
+      hijriAr: d.date.hijri.month?.ar ? `${d.date.hijri.day} ${d.date.hijri.month.ar} ${d.date.hijri.year}` : undefined,
       gregorian: d.date.readable ?? '',
       timezone: d.meta?.timezone ?? '',
       times,
@@ -159,7 +166,7 @@ export function clockTime(ts: number) {
 }
 
 /* ---------- Qibla ---------- */
-const KAABA = { lat: 21.4225, lng: 39.8262 };
+export const KAABA = { lat: 21.4225, lng: 39.8262 };
 export function qiblaBearing(lat: number, lng: number) {
   const r = Math.PI / 180;
   const φ1 = lat * r;
@@ -202,4 +209,13 @@ export async function fetchMosques(lat: number, lng: number, radius: number): Pr
     list.push({ id: `${el.type}/${el.id}`, name: el.tags?.name ?? null, lat: plat, lng: plng, distance, walkMin });
   }
   return list.sort((a, b) => a.distance - b.distance);
+}
+
+export function kmToMakkah(lat: number, lng: number) {
+  return Math.round(haversine({ lat, lng }, KAABA) / 1000);
+}
+
+export function localDate(ts: number, lang: string) {
+  const loc = lang === 'ar' ? 'ar' : lang === 'id' ? 'id-ID' : lang === 'ms' ? 'ms-MY' : 'en-GB';
+  try { return new Date(ts).toLocaleDateString(loc, { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return civilKey(ts); }
 }

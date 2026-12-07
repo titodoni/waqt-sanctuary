@@ -14,6 +14,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { AppProvider, useApp } from '@/context/AppContext';
 import { useColors } from '@/hooks/useColors';
+import { dirProps } from '@/components/ui';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -23,7 +24,7 @@ function RootLayoutNav() {
   const { isRTL, settings } = useApp();
   const c = useColors();
   return (
-    <View style={{ flex: 1, backgroundColor: c.background, direction: isRTL ? 'rtl' : 'ltr' }}>
+    <View {...({ dir: dirProps(isRTL).dir } as object)} style={[{ flex: 1, backgroundColor: c.background }, dirProps(isRTL).style]}>
       <StatusBar style={settings.theme === 'dark' ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.background } }}>
         <Stack.Screen name="(tabs)" />
