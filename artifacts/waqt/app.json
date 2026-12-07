@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "waqt.",
+    "slug": "waqt",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "waqt",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "waqt. uses your coordinates for prayer times, nearby mosques and Qibla. Coordinates are sent to Aladhan and OpenStreetMap for these lookups.",
+        "NSMotionUsageDescription": "waqt. uses the compass sensor to show the Qibla direction."
+      }
+    },
+    "android": {},
+    "web": {
+      "favicon": "./assets/images/icon.png",
+      "output": "static"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "waqt. uses your coordinates for prayer times, nearby mosques and Qibla. Coordinates are sent to Aladhan and OpenStreetMap for these lookups."
+        }
+      ],
+      "expo-sensors"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "backgroundColor": "#0A0A0C"
+  }
+}

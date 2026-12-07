@@ -1,0 +1,212 @@
+import React, { useEffect, useRef } from 'react';
+import {
+  Animated, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Switch, Text, TextStyle, View, ViewStyle,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useColors } from '@/hooks/useColors';
+import { useApp } from '@/context/AppContext';
+import { haptic } from '@/lib/haptics';
+import { Scripture } from '@/lib/i18n';
+
+export const F = {
+  display: 'Fraunces_400Regular',
+  displayBold: 'Fraunces_600SemiBold',
+  body: 'DMSans_400Regular',
+  medium: 'DMSans_500Medium',
+  bold: 'DMSans_700Bold',
+  arabic: 'NotoNaskhArabic_400Regular',
+  arabicBold: 'NotoNaskhArabic_600SemiBold',
+};
+
+type Variant = 'display' | 'title' | 'body' | 'small' | 'label' | 'number';
+
+export function T({
+  children, variant = 'body', color, style, numberOfLines,
+}: { children: React.ReactNode; variant?: Variant; color?: string; style?: StyleProp<TextStyle>; numberOfLines?: number }) {
+  const c = useColors();
+  const { isRTL } = useApp();
+  const base: TextStyle = {
+    display: { fontFamily: isRTL ? F.arabicBold : F.display, fontSize: 34, lineHeight: isRTL ? 52 : 40, letterSpacing: isRTL ? 0 : -0.6 },
+    title: { fontFamily: isRTL ? F.arabicBold : F.displayBold, fontSize: 20, lineHeight: isRTL ? 32 : 26 },
+    body: { fontFamily: isRTL ? F.arabic : F.body, fontSize: 15, lineHeight: isRTL ? 26 : 22 },
+    small: { fontFamily: isRTL ? F.arabic : F.body, fontSize: 12.5, lineHeight: isRTL ? 22 : 18 },
+    label: { fontFamily: isRTL ? F.arabicBold : F.medium, fontSize: 11.5, letterSpacing: isRTL ? 0 : 1.4, textTransform: isRTL ? 'none' : 'uppercase' },
+    number: { fontFamily: F.display, fontSize: 44, letterSpacing: -1.2, fontVariant: ['tabular-nums'] },
+  }[variant] as TextStyle;
+  const defColor = variant === 'label' || variant === 'small' ? c.mutedForeground : c.foreground;
+  return (
+    <Text numberOfLines={numberOfLines} style={[base, { color: color ?? defColor, writingDirection: isRTL ? 'rtl' : 'ltr', textAlign: isRTL ? 'right' : 'left' }, style]}>
+      {children}
+    </Text>
+  );
+}
+
+export function useWebInsets() {
+  const insets = useSafeAreaInsets();
+  const web = Platform.OS === 'web';
+  return { top: web ? 67 : insets.top, bottom: web ? 34 : insets.bottom };
+}
+
+export function Card({ children, style, onPress, testID, tone = 'card' }: {
+  children: React.ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; testID?: string; tone?: 'card' | 'soft';
+}) {
+  const c = useColors();
+  const bg = tone === 'soft' ? c.primarySoft : c.card;
+  const s = [{ backgroundColor: bg, borderRadius: c.radius, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, padding: 18 }, style];
+  if (!onPress) return <View testID={testID} style={s}>{children}</View>;
+  return (
+    <Pressable testID={testID} onPress={() => { haptic.tap(); onPress(); }} style={({ pressed }) => [s, { opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.99 : 1 }] }]}>
+      {children}
+    </Pressable>
+  );
+}
+
+export function Btn({ label, onPress, kind = 'primary', testID, disabled, style, icon }: {
+  label: string; onPress: () => void; kind?: 'primary' | 'ghost' | 'outline' | 'danger'; testID?: string; disabled?: boolean; style?: StyleProp<ViewStyle>; icon?: React.ReactNode;
+}) {
+  const c = useColors();
+  const bg = kind === 'primary' ? c.primary : kind === 'danger' ? c.destructive : kind === 'outline' ? 'transparent' : c.secondary;
+  const fg = kind === 'primary' ? c.primaryForeground : kind === 'danger' ? c.destructiveForeground : c.foreground;
+  return (
+    <Pressable
+      testID={testID}
+      disabled={disabled}
+      onPress={() => { haptic.soft(); onPress(); }}
+      style={({ pressed }) => [
+        styles.btn,
+        { backgroundColor: bg, borderColor: kind === 'outline' ? c.border : 'transparent', opacity: disabled ? 0.4 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
+        style,
+      ]}
+    >
+      {icon}
+      <T variant="body" color={fg} style={{ fontFamily: F.bold, textAlign: 'center' }}>{label}</T>
+    </Pressable>
+  );
+}
+
+export function Chip({ label, active, onPress, testID }: { label: string; active: boolean; onPress: () => void; testID?: string }) {
+  const c = useColors();
+  return (
+    <Pressable
+      testID={testID}
+      onPress={() => { haptic.tap(); onPress(); }}
+      style={[styles.chip, { backgroundColor: active ? c.primary : c.secondary, borderColor: active ? c.primary : c.border }]}
+    >
+      <T variant="small" color={active ? c.primaryForeground : c.secondaryForeground} style={{ fontFamily: F.medium }}>{label}</T>
+    </Pressable>
+  );
+}
+
+export function Segmented<K extends string>({ options, value, onChange, testID }: {
+  options: { key: K; label: string }[]; value: K; onChange: (k: K) => void; testID?: string;
+}) {
+  const c = useColors();
+  return (
+    <View testID={testID} style={[styles.seg, { backgroundColor: c.secondary, borderColor: c.border }]}>
+      {options.map((o) => {
+        const on = o.key === value;
+        return (
+          <Pressable key={o.key} testID={`${testID}-${o.key}`} onPress={() => { haptic.tap(); onChange(o.key); }} style={[styles.segItem, on && { backgroundColor: c.card }]}>
+            <T variant="small" color={on ? c.foreground : c.mutedForeground} style={{ fontFamily: F.medium, textAlign: 'center' }}>{o.label}</T>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function SwitchRow({ title, note, value, onChange, disabled, testID }: {
+  title: string; note?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean; testID?: string;
+}) {
+  const c = useColors();
+  return (
+    <View style={[styles.row, { opacity: disabled ? 0.5 : 1 }]}>
+      <View style={{ flex: 1, gap: 3 }}>
+        <T>{title}</T>
+        {note ? <T variant="small">{note}</T> : null}
+      </View>
+      <Switch
+        testID={testID}
+        disabled={disabled}
+        value={value}
+        onValueChange={(v) => { haptic.tap(); onChange(v); }}
+        trackColor={{ true: c.primary, false: c.input }}
+        thumbColor={c.foreground}
+      />
+    </View>
+  );
+}
+
+export function Sheet({ visible, onClose, children, testID, scroll }: {
+  visible: boolean; onClose: () => void; children: React.ReactNode; testID?: string; scroll?: boolean;
+}) {
+  const c = useColors();
+  const { isRTL } = useApp();
+  const { bottom } = useWebInsets();
+  const y = useRef(new Animated.Value(40)).current;
+  useEffect(() => {
+    if (visible) { y.setValue(40); Animated.spring(y, { toValue: 0, useNativeDriver: true, damping: 18 }).start(); }
+  }, [visible, y]);
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={{ flex: 1, justifyContent: 'flex-end', direction: isRTL ? 'rtl' : 'ltr' }}>
+        <Pressable testID={`${testID}-scrim`} style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]} onPress={onClose} />
+        <Animated.View testID={testID} style={[styles.sheet, { backgroundColor: c.card, borderColor: c.border, paddingBottom: bottom + 20, transform: [{ translateY: y }] }]}>
+          <View style={[styles.handle, { backgroundColor: c.faint }]} />
+          {scroll ? <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ gap: 14 }} showsVerticalScrollIndicator={false}>{children}</ScrollView> : <View style={{ gap: 14 }}>{children}</View>}
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+}
+
+export function ScriptureCard({ s, testID }: { s: Scripture; testID?: string }) {
+  const c = useColors();
+  const { settings } = useApp();
+  const lang = settings.lang;
+  return (
+    <View testID={testID} style={[styles.scripture, { borderColor: c.border, backgroundColor: c.card }]}>
+      <Text style={{ fontFamily: F.arabic, fontSize: 22, lineHeight: 42, color: c.foreground, textAlign: 'center', writingDirection: 'rtl' }}>{s.arabic}</Text>
+      {lang !== 'ar' ? <T variant="small" style={{ textAlign: 'center', fontStyle: 'italic' }} color={c.secondaryForeground}>{s.meaning[lang]}</T> : null}
+      {lang !== 'en' ? <T variant="small" style={{ textAlign: 'center' }}>{s.meaning.en}</T> : null}
+      <T variant="label" color={c.primary} style={{ textAlign: 'center', fontSize: 10.5 }}>{s.source[lang]}</T>
+    </View>
+  );
+}
+
+export function Skeleton({ h, w, style }: { h: number; w?: number | `${number}%`; style?: StyleProp<ViewStyle> }) {
+  const c = useColors();
+  const o = useRef(new Animated.Value(0.4)).current;
+  useEffect(() => {
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(o, { toValue: 0.9, duration: 900, useNativeDriver: true }),
+      Animated.timing(o, { toValue: 0.4, duration: 900, useNativeDriver: true }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [o]);
+  return <Animated.View style={[{ height: h, width: w ?? '100%', borderRadius: 12, backgroundColor: c.muted, opacity: o }, style]} />;
+}
+
+export function FadeIn({ children, delay = 0, style }: { children: React.ReactNode; delay?: number; style?: StyleProp<ViewStyle> }) {
+  const o = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(o, { toValue: 1, duration: 520, delay, useNativeDriver: true }).start();
+  }, [o, delay]);
+  return (
+    <Animated.View style={[style, { opacity: o, transform: [{ translateY: o.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  btn: { minHeight: 54, borderRadius: 999, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderWidth: 1 },
+  chip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, borderWidth: 1 },
+  seg: { flexDirection: 'row', borderRadius: 999, padding: 4, borderWidth: StyleSheet.hairlineWidth },
+  segItem: { flex: 1, paddingVertical: 9, borderRadius: 999, alignItems: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 6 },
+  sheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 22, paddingTop: 10, borderWidth: StyleSheet.hairlineWidth },
+  handle: { width: 38, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 14 },
+  scripture: { borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, padding: 18, gap: 8 },
+});

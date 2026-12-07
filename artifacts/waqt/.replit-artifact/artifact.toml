@@ -1,0 +1,24 @@
+kind = "mobile"
+previewPath = "/"
+title = "waqt."
+description = "A private, calm Muslim prayer-on-time companion with live prayer times, focus sessions, Qibla, nearby mosques and personal Muhasabah tracking."
+version = "1.0.0"
+id = "artifacts/waqt"
+router = "expo-domain"
+
+[[services]]
+name = "expo"
+ensurePreviewReachable = "/status"
+paths = [ "/" ]
+localPort = 25084
+
+[services.development]
+run = "pnpm --filter @workspace/waqt run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/waqt", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/waqt", "run", "serve" ]
+
+[services.env]
+PORT = "25084"
+BASE_PATH = "/"
