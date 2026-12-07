@@ -583,6 +583,7 @@ const enX = {
   resetQ: 'Erase everything on this phone?',
   resetBody: 'All records, notes, rest days and settings will be removed. This cannot be undone.',
   openDemo: 'Open scroll demo',
+    downloadApk: 'Download Android APK',
   restNow: 'Rest mode on',
   dayDetail: '{d}',
   dayRest: 'Rest day · excused, not counted',
@@ -629,7 +630,8 @@ const idX: XDict = {
   exportData: 'Ekspor dataku (JSON)', exportNote: 'Membuat berkas berisi pengaturan, catatan shalat, jurnal, hari uzur, dan riwayat fokus. Data yang diekspor keluar dari penjagaan waqt. — bagikan hanya kepada orang yang kamu percaya.',
   exportDone: 'Ekspor siap.', exportFail: 'Ekspor gagal. Silakan coba lagi.',
   resetQ: 'Hapus semua data di ponsel ini?', resetBody: 'Semua catatan, jurnal, hari uzur, dan pengaturan akan dihapus. Tidak bisa dibatalkan.',
-  openDemo: 'Buka demo scroll', restNow: 'Mode istirahat aktif', dayDetail: '{d}', dayRest: 'Hari uzur · tidak dihitung', dayInactive: 'Sebelum kamu mulai',
+  openDemo: 'Buka demo scroll',
+    downloadApk: 'Unduh APK Android', restNow: 'Mode istirahat aktif', dayDetail: '{d}', dayRest: 'Hari uzur · tidak dihitung', dayInactive: 'Sebelum kamu mulai',
   dayNone: 'Belum ada check-in', onTimeShort: 'tepat waktu', lateShort: 'terlambat', noneShort: '—', tapDay: 'Ketuk hari untuk melihat shalatnya',
   methodHint: 'Otoritas perhitungan', sampleTag: 'Contoh',
 };
@@ -665,7 +667,8 @@ const msX: XDict = {
   exportData: 'Eksport data saya (JSON)', exportNote: 'Mencipta fail tetapan, rekod solat, catatan, hari uzur dan sejarah fokus anda. Data yang dieksport keluar dari jagaan waqt. — kongsi hanya dengan orang yang anda percayai.',
   exportDone: 'Eksport sedia.', exportFail: 'Eksport gagal. Sila cuba lagi.',
   resetQ: 'Padam semua data di telefon ini?', resetBody: 'Semua rekod, catatan, hari uzur dan tetapan akan dipadam. Tidak boleh dibatalkan.',
-  openDemo: 'Buka demo tatal', restNow: 'Mod rehat aktif', dayDetail: '{d}', dayRest: 'Hari uzur · tidak dikira', dayInactive: 'Sebelum anda bermula',
+  openDemo: 'Buka demo tatal',
+    downloadApk: 'Muat Turun APK Android', restNow: 'Mod rehat aktif', dayDetail: '{d}', dayRest: 'Hari uzur · tidak dikira', dayInactive: 'Sebelum anda bermula',
   dayNone: 'Tiada daftar masuk', onTimeShort: 'tepat waktu', lateShort: 'lewat', noneShort: '—', tapDay: 'Ketik hari untuk melihat solatnya',
   methodHint: 'Autoriti pengiraan', sampleTag: 'Contoh',
 };
@@ -701,7 +704,8 @@ const arX: XDict = {
   exportData: 'تصدير بياناتي (JSON)', exportNote: 'ينشئ ملفًا بإعداداتك وسجلاتك وملاحظاتك وأيام العذر وسجل التركيز. ما تصدّره يخرج من حفظ waqt. — شاركه فقط مع من تثق به.',
   exportDone: 'التصدير جاهز.', exportFail: 'فشل التصدير. حاول مرة أخرى.',
   resetQ: 'مسح كل شيء على هذا الهاتف؟', resetBody: 'ستُحذف كل السجلات والملاحظات وأيام العذر والإعدادات. لا يمكن التراجع.',
-  openDemo: 'افتح تجربة التصفّح', restNow: 'وضع الراحة مفعّل', dayDetail: '{d}', dayRest: 'يوم عذر · لا يُحتسب', dayInactive: 'قبل أن تبدأ',
+  openDemo: 'افتح تجربة التصفّح',
+    downloadApk: 'تنزيل Android APK', restNow: 'وضع الراحة مفعّل', dayDetail: '{d}', dayRest: 'يوم عذر · لا يُحتسب', dayInactive: 'قبل أن تبدأ',
   dayNone: 'لا تسجيلات', onTimeShort: 'في وقتها', lateShort: 'متأخرة', noneShort: '—', tapDay: 'انقر يومًا لترى صلواته',
   methodHint: 'جهة الحساب', sampleTag: 'نموذج',
 };

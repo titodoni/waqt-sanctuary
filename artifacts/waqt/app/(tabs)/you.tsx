@@ -110,6 +110,20 @@ export default function YouScreen() {
             {APPS.map((a) => <Chip key={a} label={a} active={settings.blockedApps.includes(a)} onPress={() => toggleApp(a)} testID={`app-${a}`} />)}
           </View>
           <T variant="small">{t('blockedNote')}</T>
+            <Btn
+              testID="you-download-apk"
+              kind="outline"
+              label={t('downloadApk')}
+              icon={<Feather name="download" size={15} color={c.foreground} />}
+              onPress={() => {
+                haptic.tap();
+                if (Platform.OS === 'web' && typeof window !== 'undefined') {
+                  window.open('https://github.com/titodoni/waqt/raw/main/web/public/downloads/waqt.apk', '_blank', 'noopener,noreferrer');
+                } else {
+                  void Linking.openURL('https://github.com/titodoni/waqt/raw/main/web/public/downloads/waqt.apk');
+                }
+              }}
+            />
           <Divider />
           <SwitchRow testID="rest-mode" title={t('restMode')} note={settings.gender === 'sister' ? t('restModeNote') : t('restSisterOnly')}
             value={settings.restMode} disabled={settings.gender !== 'sister'} onChange={setRestMode} />

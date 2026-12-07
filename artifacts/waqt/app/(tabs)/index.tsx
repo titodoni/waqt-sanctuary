@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import * as Linking from 'expo-linking';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { PrayerRecord, useApp } from '@/context/AppContext';
@@ -211,6 +212,22 @@ export default function NowScreen() {
           </Card>
         </FadeIn>
         {today?.timezone ? <T variant="small" style={{ textAlign: 'center', fontSize: 11 }}>{isCached ? t('cachedTimes') : t('liveTimes')} · {today.timezone}</T> : null}
+        <Pressable
+          testID="now-download-apk"
+          onPress={() => {
+            haptic.tap();
+            if (Platform.OS === 'web' && typeof window !== 'undefined') {
+              window.open('https://github.com/titodoni/waqt/raw/main/web/public/downloads/waqt.apk', '_blank', 'noopener,noreferrer');
+            } else {
+              void Linking.openURL('https://github.com/titodoni/waqt/raw/main/web/public/downloads/waqt.apk');
+            }
+          }}
+          accessibilityRole="link"
+          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 4, opacity: 0.8 }}
+        >
+          <Feather name="download" size={12} color={c.mutedForeground} />
+          <T variant="small">{t('downloadApk')}</T>
+        </Pressable>
       </ScrollView>
       <MosqueSheet visible={mosqueOpen} onClose={() => setMosqueOpen(false)} />
       <MethodSheet visible={methodOpen} onClose={() => setMethodOpen(false)} />
