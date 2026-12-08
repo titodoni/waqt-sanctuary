@@ -530,6 +530,7 @@ const enX = {
   shuruqIn: 'Shuruq (sunrise) in',
   prayedToday: '{n}/5 prayed today',
   enterPrayer: 'Enter Prayer',
+  webSimBanner: 'Browser simulation · real blocking is Android-only',
   neverMind: 'Never mind — Enter Prayer',
   qiblaChip: 'Qibla · {km} km to Makkah',
   qiblaTitle: 'Qibla',
@@ -595,11 +596,15 @@ const enX = {
   tapDay: 'Tap a day to see its prayers',
   methodHint: 'Calculation authority',
   sampleTag: 'Sample',
+  referencePill: 'Jakarta · ref',
+  webSimTitle: 'Browser simulation',
+  webSimBody: 'Real app blocking is Android-only. Prayer times, takeover, Khushu, and stats work live here.',
 };
 type XKey = keyof typeof enX;
 type XDict = Record<XKey, string>;
 
 const idX: XDict = {
+  webSimBanner: 'Simulasi di browser · pemblokiran sungguhan hanya di Android',
   lockIn: 'Masuk Waktu Shalat', lockInSub: 'Sejenak bersiap dengan tenang, lalu shalat.',
   tryIG: 'Interupsi scroll', tryIGSub: 'Demo · 4 dtk · tidak ada yang benar-benar diblokir', demoPill: 'Demo · 4 dtk',
   simCountdown: 'Interupsi dalam {n}', simLabel: 'Feed simulasi', adhanBadge: 'Momen azan · demo',
@@ -634,9 +639,13 @@ const idX: XDict = {
     downloadApk: 'Unduh APK Android', restNow: 'Mode istirahat aktif', dayDetail: '{d}', dayRest: 'Hari uzur · tidak dihitung', dayInactive: 'Sebelum kamu mulai',
   dayNone: 'Belum ada check-in', onTimeShort: 'tepat waktu', lateShort: 'terlambat', noneShort: '—', tapDay: 'Ketuk hari untuk melihat shalatnya',
   methodHint: 'Otoritas perhitungan', sampleTag: 'Contoh',
+  referencePill: 'Jakarta · acuan',
+  webSimTitle: 'Simulasi browser',
+  webSimBody: 'Pemblokiran aplikasi nyata hanya di Android. Jadwal salat, layar jeda, Khusyuk, dan statistik berjalan langsung di sini.',
 };
 
 const msX: XDict = {
+  webSimBanner: 'Simulasi dalam pelayar · penyekatan sebenar hanya di Android',
   lockIn: 'Mulakan Solat', lockInSub: 'Seketika bersedia dengan tenang, kemudian solat.',
   tryIG: 'Gangguan tatal', tryIGSub: 'Demo · 4 saat · tiada yang benar-benar disekat', demoPill: 'Demo · 4 saat',
   simCountdown: 'Gangguan dalam {n}', simLabel: 'Suapan simulasi', adhanBadge: 'Detik azan · demo',
@@ -671,9 +680,13 @@ const msX: XDict = {
     downloadApk: 'Muat Turun APK Android', restNow: 'Mod rehat aktif', dayDetail: '{d}', dayRest: 'Hari uzur · tidak dikira', dayInactive: 'Sebelum anda bermula',
   dayNone: 'Tiada daftar masuk', onTimeShort: 'tepat waktu', lateShort: 'lewat', noneShort: '—', tapDay: 'Ketik hari untuk melihat solatnya',
   methodHint: 'Autoriti pengiraan', sampleTag: 'Contoh',
+  referencePill: 'Jakarta · rujukan',
+  webSimTitle: 'Simulasi pelayar',
+  webSimBody: 'Sekatan aplikasi sebenar hanya di Android. Waktu solat, skrin jeda, Khusyuk, dan statistik berfungsi secara langsung di sini.',
 };
 
 const arX: XDict = {
+  webSimBanner: 'محاكاة في المتصفح · الحظر الفعلي متاح على أندرويد فقط',
   lockIn: 'ابدأ الصلاة', lockInSub: 'لحظة استعداد هادئة، ثم صلاتك.',
   tryIG: 'مقاطعة التصفّح', tryIGSub: 'عرض تجريبي · ٤ ثوانٍ · لا يُحظر شيء فعلًا', demoPill: 'تجربة · ٤ث',
   simCountdown: 'المقاطعة بعد {n}', simLabel: 'خلاصة محاكاة', adhanBadge: 'لحظة الأذان · تجربة',
@@ -708,6 +721,9 @@ const arX: XDict = {
     downloadApk: 'تنزيل Android APK', restNow: 'وضع الراحة مفعّل', dayDetail: '{d}', dayRest: 'يوم عذر · لا يُحتسب', dayInactive: 'قبل أن تبدأ',
   dayNone: 'لا تسجيلات', onTimeShort: 'في وقتها', lateShort: 'متأخرة', noneShort: '—', tapDay: 'انقر يومًا لترى صلواته',
   methodHint: 'جهة الحساب', sampleTag: 'نموذج',
+  referencePill: 'جاكرتا · مرجعي',
+  webSimTitle: 'محاكاة المتصفح',
+  webSimBody: 'حظر التطبيقات الفعلي متاح على أندرويد فقط. أوقات الصلاة وشاشة التوقف والخشوع والإحصاءات تعمل مباشرة هنا.',
 };
 
 const DICTS: Record<Lang, Dict & XDict> = { en: { ...en, ...enX }, id: { ...id, ...idX }, ms: { ...ms, ...msX }, ar: { ...ar, ...arX } };

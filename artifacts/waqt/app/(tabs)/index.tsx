@@ -7,6 +7,7 @@ import { PrayerRecord, useApp } from '@/context/AppContext';
 import { useColors } from '@/hooks/useColors';
 import { isFridayFor, usePrayerTimes } from '@/hooks/usePrayerTimes';
 import { useLocationSync } from '@/hooks/useLocationSync';
+import { APK_URL } from '@/lib/links';
 import { hasNativeAndroidGuard, syncNativeGuard, WaqtGuard } from '@/lib/nativeGuard';
 import { clockTime, formatCountdown, kmToMakkah, localDate, METHOD_SHORT, METHODS, PrayerWindow } from '@/lib/prayer';
 import { haptic } from '@/lib/haptics';
@@ -76,16 +77,16 @@ export default function NowScreen() {
       <AmbientGlow tint={sky} height={top + 340} />
       <ScrollView contentContainerStyle={{ paddingTop: top + 10, paddingBottom: bottom + 110, paddingHorizontal: 18, gap: 12 }} showsVerticalScrollIndicator={false}>
         <FadeIn style={styles.header}>
-          <View style={{ flex: 1, gap: 2 }}>
+          <View style={styles.headerTop}>
             <T variant="display" style={{ fontSize: 28, lineHeight: 34, fontFamily: F.display, letterSpacing: -0.6 }}>waqt<T variant="display" color={c.primary} style={{ fontSize: 28, fontFamily: F.display }}>.</T></T>
-            <T variant="small" numberOfLines={1}>{dateLine}</T>
+            <Pressable testID="location-pill" onPress={loc.sync} accessibilityRole="button" accessibilityLabel={t('syncGps')} style={[styles.pill, { borderColor: c.border, backgroundColor: c.card }]}>
+              <Feather name={settings.location.source === 'gps' ? 'navigation' : 'map-pin'} size={12} color={c.primary} />
+              <T variant="small" color={c.foreground} numberOfLines={1} style={{ maxWidth: 180, fontSize: 11.5 }}>
+                {loc.status === 'syncing' ? t('syncing') : settings.location.source === 'reference' ? t('referencePill') : `${settings.location.label} · ${t('gpsTag')}`}
+              </T>
+            </Pressable>
           </View>
-          <Pressable testID="location-pill" onPress={loc.sync} accessibilityRole="button" accessibilityLabel={t('syncGps')} style={[styles.pill, { borderColor: c.border, backgroundColor: c.card }]}>
-            <Feather name={settings.location.source === 'gps' ? 'navigation' : 'map-pin'} size={12} color={c.primary} />
-            <T variant="small" color={c.foreground} numberOfLines={1} style={{ maxWidth: 140, fontSize: 11.5 }}>
-              {loc.status === 'syncing' ? t('syncing') : settings.location.source === 'reference' ? t('referenceLocation') : `${settings.location.label} · ${t('gpsTag')}`}
-            </T>
-          </Pressable>
+          <T variant="small">{dateLine}</T>
         </FadeIn>
 
         <LocationNotice status={loc.status} canAskAgain={loc.canAskAgain} onRetry={loc.sync} onSettings={loc.openSettings} onReference={loc.useReference} onDismiss={loc.dismiss} />
@@ -196,7 +197,10 @@ export default function NowScreen() {
           <Pressable onPress={() => { haptic.tap(); router.push('/scroll'); }} testID="try-ig" accessibilityRole="button"
             style={({ pressed }) => [styles.demoRow, { borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}>
             <MaterialCommunityIcons name="gesture-swipe-vertical" size={16} color={c.mutedForeground} />
-            <T variant="small" color={c.foreground} style={{ flex: 1, fontFamily: F.medium }}>{t('tryIG')}</T>
+            <View style={{ flex: 1, gap: 2 }}>
+              <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('tryIG')}</T>
+              <T variant="small" style={{ fontSize: 11 }}>{t('tryIGSub')}</T>
+            </View>
             <View style={[styles.demoPill, { backgroundColor: c.secondary }]}>
               <T variant="small" style={{ fontSize: 10.5, fontFamily: F.medium }}>{t('demoPill')}</T>
             </View>
@@ -245,9 +249,9 @@ export default function NowScreen() {
             onPress={() => {
               haptic.tap();
               if (Platform.OS === 'web' && typeof window !== 'undefined') {
-                window.open('https://github.com/titodoni/waqt/raw/main/web/public/downloads/waqt.apk', '_blank', 'noopener,noreferrer');
+                window.open(APK_URL, '_blank', 'noopener,noreferrer');
               } else {
-                void Linking.openURL('https://github.com/titodoni/waqt/raw/main/web/public/downloads/waqt.apk');
+                void Linking.openURL(APK_URL);
               }
             }}
             accessibilityRole="link"
@@ -268,8 +272,9 @@ export default function NowScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11, paddingVertical: 7, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, marginTop: 4 },
+  header: { gap: 4 },
+  headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11, paddingVertical: 7, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   badge: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   dot: { width: 6, height: 6, borderRadius: 3 },

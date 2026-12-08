@@ -10,6 +10,7 @@ import { hasNativeAndroidGuard, syncNativeGuard, WaqtGuard, type WaqtGuardPermis
 import { Lang, LANG_NAMES } from '@/lib/i18n';
 import { METHODS } from '@/lib/prayer';
 import { haptic } from '@/lib/haptics';
+import { APK_URL } from '@/lib/links';
 import { Btn, Card, Chip, F, Segmented, Sheet, SwitchRow, T, useWebInsets } from '@/components/ui';
 import { LocationNotice, MethodSheet } from '@/components/prayer';
 
@@ -183,20 +184,31 @@ export default function YouScreen() {
               />
             </View>
           ) : (
-            <Btn
-              testID="you-download-apk"
-              kind="outline"
-              label={t('downloadApk')}
-              icon={<Feather name="download" size={15} color={c.foreground} />}
-              onPress={() => {
-                haptic.tap();
-                if (Platform.OS === 'web' && typeof window !== 'undefined') {
-                  window.open('https://github.com/titodoni/waqt/raw/main/web/public/downloads/waqt.apk', '_blank', 'noopener,noreferrer');
-                } else {
-                  void Linking.openURL('https://github.com/titodoni/waqt/raw/main/web/public/downloads/waqt.apk');
-                }
-              }}
-            />
+            <View style={{ gap: 10 }}>
+              {Platform.OS === 'web' ? (
+                <View testID="you-web-sim-notice" style={{ gap: 4, padding: 12, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, backgroundColor: c.background }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Feather name="globe" size={14} color={c.primary} />
+                    <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('webSimTitle')}</T>
+                  </View>
+                  <T variant="small" style={{ fontSize: 11.5 }}>{t('webSimBody')}</T>
+                </View>
+              ) : null}
+              <Btn
+                testID="you-download-apk"
+                kind="outline"
+                label={t('downloadApk')}
+                icon={<Feather name="download" size={15} color={c.foreground} />}
+                onPress={() => {
+                  haptic.tap();
+                  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+                    window.open(APK_URL, '_blank', 'noopener,noreferrer');
+                  } else {
+                    void Linking.openURL(APK_URL);
+                  }
+                }}
+              />
+            </View>
           )}
           <Divider />
           <SwitchRow testID="rest-mode" title={t('restMode')} note={settings.gender === 'sister' ? t('restModeNote') : t('restSisterOnly')}

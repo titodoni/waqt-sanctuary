@@ -1,10 +1,13 @@
 /**
  * Standalone production server for Expo static builds.
  *
- * Serves the output of build.js (static-build/) with two special routes:
- * - GET / or /manifest with expo-platform header → platform manifest JSON
- * - GET / without expo-platform → landing page HTML
- * Everything else falls through to static file serving from ./static-build/.
+ * Serves the output of build.js (static-build/) with these routes:
+ * - GET / or /manifest with expo-platform header → platform manifest JSON (Expo Go / native)
+ * - GET / without expo-platform → the browser demo (web-build/index.html) when it exists,
+ *   otherwise the Expo Go landing page HTML
+ * - GET /expo → the Expo Go landing page HTML
+ * - Everything else: static files from ./static-build/, then the browser demo in ./web-build/
+ *   (with .html resolution and an index.html fallback for client-side routes).
  *
  * Zero external dependencies — uses only Node.js built-ins (http, fs, path).
  */
@@ -14,6 +17,9 @@ const fs = require('fs');
 const path = require('path');
 
 const STATIC_ROOT = path.resolve(__dirname, '..', 'static-build');
+// Browser demo: output of `expo export -p web` (see the "build" script in package.json).
+const WEB_ROOT = path.resolve(__dirname, '..', 'web-build');
+const HAS_WEB_BUILD = fs.existsSync(path.join(WEB_ROOT, 'index.html'));
 const TEMPLATE_PATH = path.resolve(__dirname, 'templates', 'landing-page.html');
 const basePath = (process.env.BASE_PATH || '/').replace(/\/+$/, '');
 
@@ -32,6 +38,10 @@ const MIME_TYPES = {
   '.woff2': 'font/woff2',
   '.ttf': 'font/ttf',
   '.otf': 'font/otf',
+  '.webp': 'image/webp',
+  '.wasm': 'application/wasm',
+  '.txt': 'text/plain; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.map': 'application/json',
 };
 
@@ -100,27 +110,58 @@ function serveLandingPage(req, res, landingPageTemplate, appName) {
   res.end(html);
 }
 
-function serveStaticFile(urlPath, res) {
-  const safePath = path.normalize(urlPath).replace(/^(\.\.(\/|\\|$))+/, '');
-  const filePath = path.join(STATIC_ROOT, safePath);
+function sendFile(filePath, res, cacheControl) {
+  const ext = path.extname(filePath).toLowerCase();
+  const headers = { 'content-type': MIME_TYPES[ext] || 'application/octet-stream' };
+  if (cacheControl) headers['cache-control'] = cacheControl;
+  res.writeHead(200, headers);
+  fs.createReadStream(filePath).pipe(res);
+}
 
-  if (!filePath.startsWith(STATIC_ROOT)) {
+function isFile(filePath) {
+  return fs.existsSync(filePath) && fs.statSync(filePath).isFile();
+}
+
+function resolveInside(root, urlPath) {
+  const filePath = path.resolve(root, '.' + path.posix.normalize('/' + urlPath));
+  return filePath === root || filePath.startsWith(root + path.sep) ? filePath : null;
+}
+
+function serveStaticFile(urlPath, res) {
+  const filePath = resolveInside(STATIC_ROOT, urlPath);
+  if (!filePath) {
     res.writeHead(403);
     res.end('Forbidden');
-    return;
+    return true;
   }
+  if (!isFile(filePath)) return false;
+  sendFile(filePath, res);
+  return true;
+}
 
-  if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-    res.writeHead(404);
-    res.end('Not Found');
-    return;
+function serveWebBuild(urlPath, res) {
+  if (!HAS_WEB_BUILD) return false;
+  const base = resolveInside(WEB_ROOT, urlPath);
+  if (!base) {
+    res.writeHead(403);
+    res.end('Forbidden');
+    return true;
   }
-
-  const ext = path.extname(filePath).toLowerCase();
-  const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-  const content = fs.readFileSync(filePath);
-  res.writeHead(200, { 'content-type': contentType });
-  res.end(content);
+  const candidates = [base, base + '.html', path.join(base, 'index.html')];
+  const found = candidates.find(isFile);
+  if (found) {
+    // Hashed bundles and assets never change; HTML must always revalidate.
+    const immutable = found.startsWith(path.join(WEB_ROOT, '_expo') + path.sep) || found.startsWith(path.join(WEB_ROOT, 'assets') + path.sep);
+    sendFile(found, res, immutable ? 'public, max-age=31536000, immutable' : 'no-cache');
+    return true;
+  }
+  // Client-side route fallback (extensionless routes or .html deep links). Missing assets stay 404.
+  const ext = path.extname(urlPath).toLowerCase();
+  if (!ext || ext === '.html') {
+    sendFile(path.join(WEB_ROOT, 'index.html'), res, 'no-cache');
+    return true;
+  }
+  return false;
 }
 
 const landingPageTemplate = fs.readFileSync(TEMPLATE_PATH, 'utf-8');
@@ -141,14 +182,24 @@ const server = http.createServer((req, res) => {
     }
 
     if (pathname === '/') {
-      return serveLandingPage(req, res, landingPageTemplate, appName);
+      return HAS_WEB_BUILD
+        ? serveWebBuild('/', res)
+        : serveLandingPage(req, res, landingPageTemplate, appName);
     }
   }
 
-  serveStaticFile(pathname, res);
+  if (pathname === '/expo' || pathname === '/expo-go') {
+    return serveLandingPage(req, res, landingPageTemplate, appName);
+  }
+
+  if (serveStaticFile(pathname, res)) return;
+  if (serveWebBuild(pathname, res)) return;
+
+  res.writeHead(404);
+  res.end('Not Found');
 });
 
 const port = parseInt(process.env.PORT || '3000', 10);
 server.listen(port, '0.0.0.0', () => {
-  console.log(`Serving static Expo build on port ${port}`);
+  console.log(`Serving static Expo build on port ${port} (browser demo: ${HAS_WEB_BUILD ? 'on' : 'off, run the build first'})`);
 });

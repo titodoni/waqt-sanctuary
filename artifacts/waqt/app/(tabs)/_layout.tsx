@@ -5,9 +5,10 @@ import { Feather } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Tabs } from 'expo-router';
-import { NativeTabs } from 'expo-router/unstable-native-tabs';
+import { NativeTabs } from 'expo-router/native-tabs';
 import { SymbolView } from 'expo-symbols';
 import { useApp } from '@/context/AppContext';
+import { WebSimBanner } from '@/components/WebSimBanner';
 
 function NativeTabLayout() {
   const { t } = useApp();
@@ -68,6 +69,13 @@ function ClassicTabLayout() {
 }
 
 export default function TabLayout() {
-  if (isLiquidGlassAvailable()) return <NativeTabLayout />;
-  return <ClassicTabLayout />;
+  const tabs = isLiquidGlassAvailable() ? <NativeTabLayout /> : <ClassicTabLayout />;
+  // Native keeps the tab navigator as the root; only the browser demo gets the simulation notice.
+  if (Platform.OS !== 'web') return tabs;
+  return (
+    <View style={{ flex: 1 }}>
+      <WebSimBanner />
+      <View style={{ flex: 1 }}>{tabs}</View>
+    </View>
+  );
 }

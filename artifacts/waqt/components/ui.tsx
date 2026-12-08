@@ -199,8 +199,12 @@ export function Skeleton({ h, w, style }: { h: number; w?: number | `${number}%`
 export function FadeIn({ children, delay = 0, style }: { children: React.ReactNode; delay?: number; style?: StyleProp<ViewStyle> }) {
   const o = useRef(new Animated.Value(0)).current;
   useEffect(() => {
+    if (Platform.OS === 'web') return;
     Animated.timing(o, { toValue: 1, duration: 520, delay, useNativeDriver: ND }).start();
   }, [o, delay]);
+  if (Platform.OS === 'web') {
+    return <View style={style}>{children}</View>;
+  }
   return (
     <Animated.View style={[style, { opacity: o, transform: [{ translateY: o.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }]}>
       {children}
