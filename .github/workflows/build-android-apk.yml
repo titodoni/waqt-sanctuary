@@ -1,0 +1,66 @@
+name: Build Native Android APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck mobile app
+        run: pnpm --filter @workspace/waqt run typecheck
+
+      - name: Build native Android Release APK
+        run: |
+          cd artifacts/waqt/android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "${{ github.workspace }}/waqt.apk"
+          ls -lh "${{ github.workspace }}/waqt.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: waqt-android-apk
+          path: waqt.apk
+
+      - name: Publish latest-apk GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view latest-apk >/dev/null 2>&1; then
+            gh release upload latest-apk waqt.apk --clobber
+          else
+            gh release create latest-apk waqt.apk \
+              --title "waqt. Native Android APK" \
+              --notes "Standalone native React Native Android APK with OS-level Accessibility + Overlay prayer blocker."
+          fi

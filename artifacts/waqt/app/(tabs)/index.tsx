@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -7,6 +7,7 @@ import { PrayerRecord, useApp } from '@/context/AppContext';
 import { useColors } from '@/hooks/useColors';
 import { isFridayFor, usePrayerTimes } from '@/hooks/usePrayerTimes';
 import { useLocationSync } from '@/hooks/useLocationSync';
+import { hasNativeAndroidGuard, syncNativeGuard, WaqtGuard } from '@/lib/nativeGuard';
 import { clockTime, formatCountdown, kmToMakkah, localDate, METHOD_SHORT, METHODS, PrayerWindow } from '@/lib/prayer';
 import { haptic } from '@/lib/haptics';
 import { Btn, Card, F, FadeIn, Skeleton, T, useWebInsets } from '@/components/ui';
@@ -19,6 +20,10 @@ export default function NowScreen() {
   const { now, schedule, today, loading, error, isCached, refetch, fetching } = usePrayerTimes();
   const loc = useLocationSync();
   const [mosqueOpen, setMosqueOpen] = useState(false);
+
+  useEffect(() => {
+    syncNativeGuard(settings, today);
+  }, [settings, today]);
   const [methodOpen, setMethodOpen] = useState(false);
   const [qiblaOpen, setQiblaOpen] = useState(false);
   const [detail, setDetail] = useState<PrayerWindow | null>(null);
@@ -212,22 +217,46 @@ export default function NowScreen() {
           </Card>
         </FadeIn>
         {today?.timezone ? <T variant="small" style={{ textAlign: 'center', fontSize: 11 }}>{isCached ? t('cachedTimes') : t('liveTimes')} · {today.timezone}</T> : null}
-        <Pressable
-          testID="now-download-apk"
-          onPress={() => {
-            haptic.tap();
-            if (Platform.OS === 'web' && typeof window !== 'undefined') {
-              window.open('https://github.com/titodoni/waqt/raw/main/web/public/downloads/waqt.apk', '_blank', 'noopener,noreferrer');
-            } else {
-              void Linking.openURL('https://github.com/titodoni/waqt/raw/main/web/public/downloads/waqt.apk');
-            }
-          }}
-          accessibilityRole="link"
-          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 4, opacity: 0.8 }}
-        >
-          <Feather name="download" size={12} color={c.mutedForeground} />
-          <T variant="small">{t('downloadApk')}</T>
-        </Pressable>
+        {hasNativeAndroidGuard() ? (
+          <Pressable
+            testID="now-real-ig-test"
+            onPress={() => {
+              haptic.tap();
+              WaqtGuard.getPermissions()
+                .then((p) => {
+                  if (p.overlay && p.accessibility) {
+                    return WaqtGuard.scheduleTestAdhan(10, 'Dhuhr · Adhan').then(() => haptic.success());
+                  }
+                  router.push('/(tabs)/you');
+                })
+                .catch(() => router.push('/(tabs)/you'));
+            }}
+            accessibilityRole="button"
+            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 6 }}
+          >
+            <Feather name="shield" size={13} color={c.primary} />
+            <T variant="small" color={c.primary} style={{ fontFamily: F.medium }}>
+              Android Guard · Test on Real IG (10s)
+            </T>
+          </Pressable>
+        ) : (
+          <Pressable
+            testID="now-download-apk"
+            onPress={() => {
+              haptic.tap();
+              if (Platform.OS === 'web' && typeof window !== 'undefined') {
+                window.open('https://github.com/titodoni/waqt/raw/main/web/public/downloads/waqt.apk', '_blank', 'noopener,noreferrer');
+              } else {
+                void Linking.openURL('https://github.com/titodoni/waqt/raw/main/web/public/downloads/waqt.apk');
+              }
+            }}
+            accessibilityRole="link"
+            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 4, opacity: 0.8 }}
+          >
+            <Feather name="download" size={12} color={c.mutedForeground} />
+            <T variant="small">{t('downloadApk')}</T>
+          </Pressable>
+        )}
       </ScrollView>
       <MosqueSheet visible={mosqueOpen} onClose={() => setMosqueOpen(false)} />
       <MethodSheet visible={methodOpen} onClose={() => setMethodOpen(false)} />

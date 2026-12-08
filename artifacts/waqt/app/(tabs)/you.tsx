@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
-import { Platform, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { AppState, Platform, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { Gender, useApp } from '@/context/AppContext';
 import { useColors } from '@/hooks/useColors';
 import { useLocationSync } from '@/hooks/useLocationSync';
+import { hasNativeAndroidGuard, syncNativeGuard, WaqtGuard, type WaqtGuardPermissions } from '@/lib/nativeGuard';
 import { Lang, LANG_NAMES } from '@/lib/i18n';
 import { METHODS } from '@/lib/prayer';
 import { haptic } from '@/lib/haptics';
@@ -41,6 +42,31 @@ export default function YouScreen() {
   const [clearOpen, setClearOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [exportState, setExportState] = useState<'idle' | 'done' | 'error'>('idle');
+  const nativeGuard = hasNativeAndroidGuard();
+  const [perms, setPerms] = useState<WaqtGuardPermissions>({
+    overlay: false,
+    accessibility: false,
+    batteryIgnored: false,
+    demoForceWindow: false,
+  });
+
+  const refreshPerms = useCallback(() => {
+    if (!nativeGuard) return;
+    WaqtGuard.getPermissions().then(setPerms).catch(() => {});
+  }, [nativeGuard]);
+
+  useEffect(() => {
+    refreshPerms();
+    if (!nativeGuard) return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshPerms();
+    });
+    return () => sub.remove();
+  }, [nativeGuard, refreshPerms]);
+
+  useEffect(() => {
+    syncNativeGuard(settings);
+  }, [settings]);
 
   const setGender = (g: Gender) => {
     if (g !== 'sister' && settings.restMode) setRestMode(false);
@@ -110,6 +136,53 @@ export default function YouScreen() {
             {APPS.map((a) => <Chip key={a} label={a} active={settings.blockedApps.includes(a)} onPress={() => toggleApp(a)} testID={`app-${a}`} />)}
           </View>
           <T variant="small">{t('blockedNote')}</T>
+          {nativeGuard ? (
+            <View style={{ gap: 10, padding: 12, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: c.primary, backgroundColor: c.background }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <T variant="label" color={c.primary}>Android App Blocker</T>
+                <T variant="small" color={perms.overlay && perms.accessibility ? c.sage : c.mutedForeground}>
+                  {perms.overlay && perms.accessibility ? 'Ready' : 'Setup needed'}
+                </T>
+              </View>
+              <T variant="small">
+                On-device only: waqt. checks only which blocked app opens during prayer time (never reads DMs or screen text). On Android 14+, open App Info → ⋮ → Allow restricted settings first.
+              </T>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <Chip label="1. App Info (⋮)" active={false} onPress={() => { void WaqtGuard.openAppInfo(); }} />
+                <Chip label={`2. Overlay${perms.overlay ? ' ✓' : ''}`} active={perms.overlay} onPress={() => { void WaqtGuard.openOverlaySettings(); }} />
+                <Chip label={`3. Waqt Guard${perms.accessibility ? ' ✓' : ''}`} active={perms.accessibility} onPress={() => { void WaqtGuard.openAccessibilitySettings(); }} />
+                <Chip label={`4. Battery${perms.batteryIgnored ? ' ✓' : ''}`} active={perms.batteryIgnored} onPress={() => { void WaqtGuard.openBatterySettings(); }} />
+              </View>
+              <Btn
+                testID="test-real-ig"
+                label="Test on Real IG (Adhan in 10s)"
+                onPress={() => {
+                  WaqtGuard.scheduleTestAdhan(10, 'Dhuhr · Adhan')
+                    .then(() => {
+                      haptic.success();
+                      setPerms((p) => ({ ...p, demoForceWindow: true }));
+                    })
+                    .catch(() => {
+                      void WaqtGuard.openOverlaySettings();
+                    });
+                }}
+              />
+              <T variant="small">
+                Tap above, then immediately open real Instagram or TikTok and scroll. In 10s, waqt. will lock your screen over the live feed.
+              </T>
+              <SwitchRow
+                testID="force-window-switch"
+                title="Force Prayer Window Now"
+                note="Keep blocked apps paused until turned off"
+                value={perms.demoForceWindow}
+                onChange={(next) => {
+                  WaqtGuard.setDemoForceWindow(next)
+                    .then((res) => setPerms((p) => ({ ...p, demoForceWindow: res.enabled })))
+                    .catch(() => {});
+                }}
+              />
+            </View>
+          ) : (
             <Btn
               testID="you-download-apk"
               kind="outline"
@@ -124,6 +197,7 @@ export default function YouScreen() {
                 }
               }}
             />
+          )}
           <Divider />
           <SwitchRow testID="rest-mode" title={t('restMode')} note={settings.gender === 'sister' ? t('restModeNote') : t('restSisterOnly')}
             value={settings.restMode} disabled={settings.gender !== 'sister'} onChange={setRestMode} />
