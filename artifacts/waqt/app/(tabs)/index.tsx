@@ -264,7 +264,12 @@ export default function NowScreen() {
           </Pressable>
         )}
       </ScrollView>
-      <MosqueSheet visible={mosqueOpen} onClose={() => setMosqueOpen(false)} />
+      <MosqueSheet
+        visible={mosqueOpen}
+        onClose={() => setMosqueOpen(false)}
+        onSyncLocation={loc.sync}
+        syncingLocation={loc.status === 'syncing'}
+      />
       <MethodSheet visible={methodOpen} onClose={() => setMethodOpen(false)} />
       <QiblaSheet visible={qiblaOpen} onClose={() => setQiblaOpen(false)} />
       <PrayerDetailSheet window={detail} record={detail ? recMap.get(`${detail.dayKey}:${detail.prayer}`) : undefined} now={now} jumuah={jumuah}

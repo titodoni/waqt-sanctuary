@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { haversine } from './overpass';
 
 export type PrayerKey = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
 export const PRAYERS: PrayerKey[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
@@ -178,38 +179,15 @@ export function qiblaBearing(lat: number, lng: number) {
 }
 
 /* ---------- Overpass ---------- */
-export interface Mosque { id: string; name: string | null; lat: number; lng: number; distance: number; walkMin: number }
-
-export function haversine(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
-  const R = 6371000;
-  const r = Math.PI / 180;
-  const dφ = (b.lat - a.lat) * r;
-  const dλ = (b.lng - a.lng) * r;
-  const h = Math.sin(dφ / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dλ / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
-
-export async function fetchMosques(lat: number, lng: number, radius: number): Promise<Mosque[]> {
-  const q = `[out:json][timeout:25];nwr(around:${radius},${lat},${lng})["amenity"="place_of_worship"]["religion"="muslim"];out center tags;`;
-  const res = await fetch('https://overpass-api.de/api/interpreter', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: 'data=' + encodeURIComponent(q),
-  });
-  if (!res.ok) throw new Error(`Overpass HTTP ${res.status}`);
-  const json = await res.json();
-  const list: Mosque[] = [];
-  for (const el of json.elements ?? []) {
-    const plat = el.lat ?? el.center?.lat;
-    const plng = el.lon ?? el.center?.lon;
-    if (typeof plat !== 'number' || typeof plng !== 'number') continue;
-    const distance = haversine({ lat, lng }, { lat: plat, lng: plng });
-    // ~80 m/min relaxed pace, x1.3 for street detours. Approximate only.
-    const walkMin = Math.max(1, Math.ceil((distance * 1.3) / 80));
-    list.push({ id: `${el.type}/${el.id}`, name: el.tags?.name ?? null, lat: plat, lng: plng, distance, walkMin });
-  }
-  return list.sort((a, b) => a.distance - b.distance);
-}
+export {
+  type Mosque,
+  OVERPASS_ENDPOINTS,
+  OVERPASS_USER_AGENT,
+  haversine,
+  buildOverpassQuery,
+  parseOverpassMosques,
+  fetchMosques,
+} from './overpass';
 
 export function kmToMakkah(lat: number, lng: number) {
   return Math.round(haversine({ lat, lng }, KAABA) / 1000);

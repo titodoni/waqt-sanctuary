@@ -198,10 +198,20 @@ export function LocationNotice({ status, canAskAgain, onRetry, onSettings, onRef
   );
 }
 
-export function MosqueSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+export function MosqueSheet({
+  visible,
+  onClose,
+  onSyncLocation,
+  syncingLocation,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onSyncLocation?: () => void;
+  syncingLocation?: boolean;
+}) {
   const c = useColors();
   const { t, settings } = useApp();
-  const [radius, setRadius] = useState<500 | 1000>(1000);
+  const [radius, setRadius] = useState<500 | 1000 | 2000>(1000);
   const { lat, lng, source } = settings.location;
   const q = useQuery({
     queryKey: ['mosques', lat.toFixed(4), lng.toFixed(4), radius],
@@ -219,27 +229,55 @@ export function MosqueSheet({ visible, onClose }: { visible: boolean; onClose: (
     Linking.openURL(url).catch(() => {});
   };
 
+  const openGoogleMapsSearch = () => {
+    haptic.soft();
+    const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('mosque near me')}`;
+    Linking.openURL(url).catch(() => {});
+  };
+
   return (
     <Sheet visible={visible} onClose={onClose} testID="mosque-sheet" scroll>
       <T variant="title">{t('mosqueTitle')}</T>
-      {source === 'reference' ? <T variant="small" color={c.primary}>{t('mosqueRefNote')}</T> : null}
-      <View style={styles.rowGap}>
+      {source === 'reference' ? (
+        <View style={[styles.notice, { borderColor: c.border, backgroundColor: c.card }]} testID="mosque-ref-prompt">
+          <T variant="small" color={c.primary}>{t('mosqueRefNote')}</T>
+          {onSyncLocation ? (
+            <View style={{ alignItems: 'flex-start' }}>
+              <Chip
+                label={syncingLocation ? t('syncing') : t('syncGps')}
+                active
+                onPress={onSyncLocation}
+                testID="mosque-sync-gps"
+              />
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+      <View style={[styles.rowGap, { flexWrap: 'wrap' }]}>
         <T variant="small">{t('radius')}</T>
         <Chip label="500 m" active={radius === 500} onPress={() => setRadius(500)} testID="radius-500" />
-        <Chip label="1000 m" active={radius === 1000} onPress={() => setRadius(1000)} testID="radius-1000" />
+        <Chip label="1 km" active={radius === 1000} onPress={() => setRadius(1000)} testID="radius-1000" />
+        <Chip label="2 km" active={radius === 2000} onPress={() => setRadius(2000)} testID="radius-2000" />
       </View>
       {q.isLoading ? (
         <View style={{ gap: 10 }}>{[0, 1, 2].map((i) => <Skeleton key={i} h={62} />)}</View>
       ) : q.isError ? (
         <View style={{ gap: 10, alignItems: 'flex-start' }}>
           <T>{t('mosqueError')}</T>
-          <Chip label={t('retry')} active onPress={() => q.refetch()} testID="mosque-retry" />
+          <View style={[styles.rowGap, { flexWrap: 'wrap' }]}>
+            <Chip label={t('retry')} active onPress={() => q.refetch()} testID="mosque-retry" />
+            <Chip label={t('openGoogleMaps')} active={false} onPress={openGoogleMapsSearch} testID="mosque-open-gmaps-error" />
+          </View>
         </View>
       ) : (q.data ?? []).length === 0 ? (
         <View style={[styles.empty, { borderColor: c.border }]}>
           <MaterialCommunityIcons name="map-search-outline" size={26} color={c.mutedForeground} />
           <T variant="small" style={{ textAlign: 'center' }}>{t('mosqueEmpty', { r: radius })}</T>
-          {radius === 500 ? <Chip label="1000 m" active onPress={() => setRadius(1000)} testID="mosque-widen" /> : null}
+          <View style={[styles.rowGap, { flexWrap: 'wrap', justifyContent: 'center' }]}>
+            {radius === 500 ? <Chip label="1 km" active onPress={() => setRadius(1000)} testID="mosque-widen" /> : null}
+            {radius === 1000 ? <Chip label="2 km" active onPress={() => setRadius(2000)} testID="mosque-widen-2km" /> : null}
+            <Chip label={t('openGoogleMaps')} active={radius === 2000} onPress={openGoogleMapsSearch} testID="mosque-open-gmaps-empty" />
+          </View>
         </View>
       ) : (
         <View style={{ gap: 10 }}>

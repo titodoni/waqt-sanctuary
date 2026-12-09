@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dedupeFocusLog, dedupeRecords, normalizeRest, overlapsRest, toggleRest, upsertRecord } from '../lib/state.ts';
+import { buildOverpassQuery, parseOverpassMosques } from '../lib/overpass.ts';
 
 const original = {
   id: '2026-12-07:dhuhr', dayKey: '2026-12-07', prayer: 'dhuhr',
@@ -56,4 +57,33 @@ test('deduplication preserves distinct prayers, legacy focus history, and closed
   assert.deepEqual(normalizeRest([
     { start: 1, end: 2 }, { start: 3, end: null }, { start: 4, end: null },
   ]), [{ start: 1, end: 2 }, { start: 3, end: null }]);
+});
+
+test('overpass parser rejects ban/error/remark payloads instead of returning empty', () => {
+  assert.throws(() => parseOverpassMosques({ error: 'You are permanently banned from overpass-api.de' }, -6.2, 106.8), /Overpass error/);
+  assert.throws(() => parseOverpassMosques({ remark: 'runtime error: Query timed out' }, -6.2, 106.8), /Overpass remark/);
+  assert.throws(() => parseOverpassMosques({}, -6.2, 106.8), /missing elements/);
+});
+
+test('overpass parser deduplicates, handles way centers, and sorts by distance', () => {
+  const list = parseOverpassMosques({
+    elements: [
+      { type: 'node', id: 2, lat: -6.215, lon: 106.8456, tags: { name: 'Masjid Far' } },
+      { type: 'way', id: 1, center: { lat: -6.209, lon: 106.8456 }, tags: { name: 'Musholla Near' } },
+      { type: 'way', id: 1, center: { lat: -6.209, lon: 106.8456 }, tags: { name: 'Musholla Near' } },
+      { type: 'node', id: 3, tags: { name: 'No Coords' } },
+    ],
+  }, -6.2088, 106.8456);
+  assert.equal(list.length, 2);
+  assert.equal(list[0].name, 'Musholla Near');
+  assert.equal(list[1].name, 'Masjid Far');
+  assert.ok(list[0].distance < list[1].distance);
+});
+
+test('overpass query includes building=mosque and musholla/surau patterns', () => {
+  const q = buildOverpassQuery(-6.2088, 106.8456, 2000);
+  assert.match(q, /"building"="mosque"/);
+  assert.match(q, /musholla/i);
+  assert.match(q, /surau/i);
+  assert.match(q, /around:2000,-6\.2088,106\.8456/);
 });
