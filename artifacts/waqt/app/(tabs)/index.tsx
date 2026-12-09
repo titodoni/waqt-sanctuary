@@ -15,7 +15,7 @@ import { PlatformNotice } from '@/components/PlatformNotice';
 
 export default function NowScreen() {
   const c = useColors();
-  const { t, settings, devTools, records, snoozes, focus, clearSnooze, saveRecord, isRTL } = useApp();
+  const { t, settings, devTools, records, snoozes, focus, clearSnooze, saveRecord, startFocus, logFocus, isRTL } = useApp();
   const { top, bottom } = useWebInsets();
   const { now, schedule, today, loading, error, isCached, refetch, fetching } = usePrayerTimes();
   const loc = useLocationSync();
@@ -30,7 +30,31 @@ export default function NowScreen() {
     WaqtGuard.getPermissions()
       .then((p) => setGuardReady(p.overlay && p.accessibility))
       .catch(() => {});
-  }, [nativeGuard]);
+    WaqtGuard.consumePendingCheckin()
+      .then((res) => {
+        if (!res.pending && res.reclaimedMin <= 0) return;
+        const mins = Math.max(1, res.reclaimedMin || 10);
+        if (res.pending && schedule?.active) {
+          const w = schedule.active;
+          const at = Date.now();
+          const isJum = w.prayer === 'dhuhr' && isFridayFor(w, devTools.fridayOverride) && settings.gender === 'brother';
+          startFocus({
+            prayer: w.prayer,
+            dayKey: w.dayKey,
+            windowStart: w.start,
+            windowEnd: w.end,
+            jumuah: isJum,
+            startedAt: at - mins * 60000,
+            endsAt: at,
+            durationMin: mins,
+          });
+          router.push('/focus');
+        } else if (res.reclaimedMin > 0) {
+          logFocus(res.reclaimedMin);
+        }
+      })
+      .catch(() => {});
+  }, [nativeGuard, schedule, devTools.fridayOverride, settings.gender, startFocus, logFocus]);
 
   useEffect(() => {
     checkGuard();

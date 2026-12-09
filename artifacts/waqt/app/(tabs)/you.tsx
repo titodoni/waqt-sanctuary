@@ -45,7 +45,7 @@ export default function YouScreen() {
   const [devOpen, setDevOpen] = useState(false);
   const [devToast, setDevToast] = useState(false);
   const [draft, setDraft] = useState('');
-  const [exportState, setExportState] = useState<'idle' | 'done' | 'error'>('idle');
+  const [exportState, setExportState] = useState<'idle' | 'done' | 'saved' | 'error'>('idle');
   const nativeGuard = hasNativeAndroidGuard();
   const [perms, setPerms] = useState<WaqtGuardPermissions>({
     notifications: false,
@@ -82,6 +82,21 @@ export default function YouScreen() {
   const invite = async () => {
     const url = Linking.createURL('/');
     try { await Share.share({ message: t('inviteMessage', { url }) }); } catch {}
+  };
+
+  const doSaveToDevice = async () => {
+    try {
+      const json = exportJSON();
+      const name = `waqt-export-${new Date().toISOString().slice(0, 10)}.json`;
+      const res = await WaqtGuard.saveJsonToDevice(name, json);
+      if (res.saved) {
+        setExportState('saved');
+        haptic.success();
+      }
+    } catch {
+      setExportState('error');
+      haptic.warn();
+    }
   };
 
   const doExport = async () => {
@@ -283,8 +298,16 @@ export default function YouScreen() {
 
         <Section icon="lock-outline" title={t('privacy')} testID="section-privacy">
           <T variant="small">{t('privacyNote')}</T>
-          <Btn kind="outline" label={t('exportData')} onPress={doExport} testID="export-data" icon={<Feather name="download" size={16} color={c.foreground} />} />
+          {nativeGuard ? (
+            <View style={{ gap: 8 }}>
+              <Btn kind="outline" label={t('saveToDevice')} onPress={doSaveToDevice} testID="export-save-device" icon={<Feather name="save" size={16} color={c.foreground} />} />
+              <Btn kind="ghost" label={t('shareExport')} onPress={doExport} testID="export-data" icon={<Feather name="share-2" size={15} color={c.mutedForeground} />} />
+            </View>
+          ) : (
+            <Btn kind="outline" label={t('exportData')} onPress={doExport} testID="export-data" icon={<Feather name="download" size={16} color={c.foreground} />} />
+          )}
           <T variant="small">{t('exportNote')}</T>
+          {exportState === 'saved' ? <T variant="small" color={c.sage}>{t('exportSaved')}</T> : null}
           {exportState === 'done' ? <T variant="small" color={c.sage}>{t('exportDone')}</T> : null}
           {exportState === 'error' ? (
             <View style={styles.linkRow} testID="export-error">

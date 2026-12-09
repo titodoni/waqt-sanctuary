@@ -16,9 +16,11 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 public final class WaqtOverlayManager {
+    private static final int[] DURATION_OPTIONS = {5, 10, 15, 20, 30};
     private static WaqtOverlayManager instance;
 
     private final Context appContext;
@@ -54,13 +56,20 @@ public final class WaqtOverlayManager {
         int accentColor = dark ? Color.parseColor("#E8A85A") : Color.parseColor("#A35812");
         int accentText = dark ? Color.parseColor("#0A0A0C") : Color.parseColor("#FFFFFF");
 
+        ScrollView scroll = new ScrollView(appContext);
+        scroll.setBackgroundColor(bgColor);
+        scroll.setFillViewport(true);
+
         LinearLayout root = new LinearLayout(appContext);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER_VERTICAL);
         root.setLayoutDirection(WaqtStrings.isRtl(lang) ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-        root.setBackgroundColor(bgColor);
         int pad = dp(24);
         root.setPadding(pad, dp(48), pad, dp(36));
+        scroll.addView(root, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT,
+                ScrollView.LayoutParams.WRAP_CONTENT
+        ));
 
         renderContent(root, prayerTitle, khushuMode, prefs, lang, cardColor, textColor, mutedColor, accentColor, accentText);
 
@@ -74,8 +83,8 @@ public final class WaqtOverlayManager {
         params.gravity = Gravity.CENTER;
 
         try {
-            windowManager.addView(root, params);
-            overlayView = root;
+            windowManager.addView(scroll, params);
+            overlayView = scroll;
         } catch (Exception ignored) {
         }
     }
@@ -118,7 +127,7 @@ public final class WaqtOverlayManager {
         sub.setPadding(0, 0, 0, dp(16));
         root.addView(sub);
 
-        // Arabic Verse Card
+        // Verse Card with Surah header, Arabic, active language, and Bahasa Indonesia
         LinearLayout card = new LinearLayout(appContext);
         card.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable cardBg = new GradientDrawable();
@@ -126,7 +135,15 @@ public final class WaqtOverlayManager {
         cardBg.setCornerRadius(dp(18));
         cardBg.setStroke(dp(1), Color.argb(40, 232, 168, 90));
         card.setBackground(cardBg);
-        card.setPadding(dp(16), dp(16), dp(16), dp(16));
+        card.setPadding(dp(16), dp(14), dp(16), dp(16));
+
+        TextView surah = new TextView(appContext);
+        surah.setText(WaqtStrings.surahLabel(lang, khushuMode));
+        surah.setTextColor(accentColor);
+        surah.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        surah.setTypeface(Typeface.DEFAULT_BOLD);
+        surah.setPadding(0, 0, 0, dp(8));
+        card.addView(surah);
 
         TextView arabic = new TextView(appContext);
         arabic.setText(khushuMode
@@ -137,12 +154,24 @@ public final class WaqtOverlayManager {
         arabic.setGravity(Gravity.END);
         card.addView(arabic);
 
-        TextView cite = new TextView(appContext);
-        cite.setText(WaqtStrings.verseCite(lang, khushuMode));
-        cite.setTextColor(mutedColor);
-        cite.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        cite.setPadding(0, dp(8), 0, 0);
-        card.addView(cite);
+        String primaryMeaning = WaqtStrings.verseMeaning(lang, khushuMode);
+        if (!primaryMeaning.isEmpty()) {
+            TextView meaning = new TextView(appContext);
+            meaning.setText(primaryMeaning);
+            meaning.setTextColor(mutedColor);
+            meaning.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            meaning.setPadding(0, dp(8), 0, 0);
+            card.addView(meaning);
+        }
+
+        if (!"id".equals(lang)) {
+            TextView idMeaning = new TextView(appContext);
+            idMeaning.setText(WaqtStrings.verseMeaningId(khushuMode));
+            idMeaning.setTextColor(mutedColor);
+            idMeaning.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            idMeaning.setPadding(0, dp(6), 0, 0);
+            card.addView(idMeaning);
+        }
 
         root.addView(card);
 
@@ -152,7 +181,7 @@ public final class WaqtOverlayManager {
             timerView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 44);
             timerView.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
             timerView.setGravity(Gravity.CENTER);
-            timerView.setPadding(0, dp(24), 0, dp(24));
+            timerView.setPadding(0, dp(22), 0, dp(18));
             root.addView(timerView);
 
             khushuTicker = new Runnable() {
@@ -164,7 +193,7 @@ public final class WaqtOverlayManager {
                     long s = secs % 60L;
                     timerView.setText(String.format("%02d:%02d", m, s));
                     if (remMs <= 0L) {
-                        prefs.completeKhushu(10);
+                        prefs.completeKhushu();
                         dismiss();
                         openWaqtApp();
                     } else {
@@ -174,21 +203,90 @@ public final class WaqtOverlayManager {
             };
             handler.post(khushuTicker);
 
-            TextView doneBtn = makeButton(WaqtStrings.doneBtn(lang), accentColor, accentText);
+            TextView doneBtn = makeButton(WaqtStrings.finishedBtn(lang), accentColor, accentText);
             doneBtn.setOnClickListener(v -> {
-                prefs.completeKhushu(10);
+                prefs.completeKhushu();
                 dismiss();
                 openWaqtApp();
             });
             root.addView(doneBtn);
-        } else {
-            LinearLayout spacer = new LinearLayout(appContext);
-            spacer.setPadding(0, dp(20), 0, 0);
-            root.addView(spacer);
 
-            TextView lockBtn = makeButton(WaqtStrings.enterPrayerBtn(lang, 10), accentColor, accentText);
+            TextView extendBtn = makeButton(WaqtStrings.plusFiveBtn(lang), cardColor, textColor);
+            LinearLayout.LayoutParams extLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+            extLp.topMargin = dp(10);
+            extendBtn.setLayoutParams(extLp);
+            extendBtn.setOnClickListener(v -> {
+                prefs.extendKhushuMinutes(5);
+            });
+            root.addView(extendBtn);
+        } else {
+            final int[] selectedMin = new int[]{prefs.getKhushuDurationMin()};
+
+            TextView durLabel = new TextView(appContext);
+            durLabel.setText(WaqtStrings.durationLabel(lang));
+            durLabel.setTextColor(mutedColor);
+            durLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            durLabel.setPadding(0, dp(18), 0, dp(8));
+            root.addView(durLabel);
+
+            LinearLayout chipRow = new LinearLayout(appContext);
+            chipRow.setOrientation(LinearLayout.HORIZONTAL);
+            chipRow.setGravity(Gravity.CENTER_VERTICAL);
+            root.addView(chipRow);
+
+            final TextView[] chipViews = new TextView[DURATION_OPTIONS.length];
+            final TextView lockBtn = makeButton(WaqtStrings.enterPrayerBtn(lang, selectedMin[0]), accentColor, accentText);
+
+            Runnable refreshChips = () -> {
+                for (int i = 0; i < DURATION_OPTIONS.length; i++) {
+                    boolean active = DURATION_OPTIONS[i] == selectedMin[0];
+                    TextView chip = chipViews[i];
+                    GradientDrawable bg = new GradientDrawable();
+                    bg.setColor(active ? accentColor : cardColor);
+                    bg.setCornerRadius(dp(999));
+                    bg.setStroke(dp(1), active ? accentColor : Color.argb(55, 158, 155, 147));
+                    chip.setBackground(bg);
+                    chip.setTextColor(active ? accentText : textColor);
+                }
+                lockBtn.setText(WaqtStrings.enterPrayerBtn(lang, selectedMin[0]));
+            };
+
+            for (int i = 0; i < DURATION_OPTIONS.length; i++) {
+                final int mins = DURATION_OPTIONS[i];
+                TextView chip = new TextView(appContext);
+                chip.setText(WaqtStrings.minChip(lang, mins));
+                chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+                chip.setTypeface(Typeface.DEFAULT_BOLD);
+                chip.setGravity(Gravity.CENTER);
+                chip.setPadding(dp(10), dp(10), dp(10), dp(10));
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                        0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        1f
+                );
+                if (i > 0) clp.setMarginStart(dp(6));
+                chip.setLayoutParams(clp);
+                chip.setOnClickListener(v -> {
+                    selectedMin[0] = mins;
+                    prefs.setKhushuDurationMin(mins);
+                    refreshChips.run();
+                });
+                chipViews[i] = chip;
+                chipRow.addView(chip);
+            }
+            refreshChips.run();
+
+            LinearLayout.LayoutParams lockLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+            lockLp.topMargin = dp(16);
+            lockBtn.setLayoutParams(lockLp);
             lockBtn.setOnClickListener(v -> {
-                prefs.startKhushuMinutes(10);
+                prefs.startKhushuMinutes(selectedMin[0]);
                 renderContent(root, prayerTitle, true, prefs, lang, cardColor, textColor, mutedColor, accentColor, accentText);
             });
             root.addView(lockBtn);

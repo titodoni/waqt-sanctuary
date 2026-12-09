@@ -556,6 +556,9 @@ const enX = {
   sectionSetup: 'Prayer Setup',
   sectionApp: 'App',
   exportData: 'Export my data (JSON)',
+  saveToDevice: 'Save to device (JSON)',
+  shareExport: 'Share JSON file',
+  exportSaved: 'Saved to your device.',
   exportNote: 'Creates a file of your settings, records, notes, rest days and focus history. Anything you export leaves waqt.’s care — share it only with people you trust.',
   exportDone: 'Export ready.',
   exportFail: 'Export failed. Please try again.',
@@ -699,6 +702,9 @@ const idX: XDict = {
   sectionSetup: 'Pengaturan Salat',
   sectionApp: 'Aplikasi',
   exportData: 'Ekspor dataku (JSON)',
+  saveToDevice: 'Simpan ke perangkat (JSON)',
+  shareExport: 'Bagikan berkas JSON',
+  exportSaved: 'Tersimpan di perangkatmu.',
   exportNote: 'Membuat berkas berisi pengaturan, catatan shalat, jurnal, hari uzur, dan riwayat fokus. Data yang diekspor keluar dari penjagaan waqt. — bagikan hanya kepada orang yang kamu percaya.',
   exportDone: 'Ekspor siap.',
   exportFail: 'Ekspor gagal. Silakan coba lagi.',
@@ -840,6 +846,9 @@ const msX: XDict = {
   sectionSetup: 'Tetapan Solat',
   sectionApp: 'Aplikasi',
   exportData: 'Eksport data saya (JSON)',
+  saveToDevice: 'Simpan ke peranti (JSON)',
+  shareExport: 'Kongsi fail JSON',
+  exportSaved: 'Disimpan pada peranti anda.',
   exportNote: 'Mencipta fail tetapan, rekod solat, catatan, hari uzur dan sejarah fokus anda. Data yang dieksport keluar dari jagaan waqt. — kongsi hanya dengan orang yang anda percayai.',
   exportDone: 'Eksport sedia.',
   exportFail: 'Eksport gagal. Sila cuba lagi.',
@@ -981,6 +990,9 @@ const arX: XDict = {
   sectionSetup: 'إعداد الصلاة',
   sectionApp: 'التطبيق',
   exportData: 'تصدير بياناتي (JSON)',
+  saveToDevice: 'حفظ على الجهاز (JSON)',
+  shareExport: 'مشاركة ملف JSON',
+  exportSaved: 'تم الحفظ على جهازك.',
   exportNote: 'ينشئ ملفًا بإعداداتك وسجلاتك وملاحظاتك وأيام العذر وسجل التركيز. ما تصدّره يخرج من حفظ waqt. — شاركه فقط مع من تثق به.',
   exportDone: 'التصدير جاهز.',
   exportFail: 'فشل التصدير. حاول مرة أخرى.',
@@ -1097,10 +1109,10 @@ export const SCRIPTURE: Record<'nisa103' | 'bukhari527' | 'jumuah9' | 'muminun1'
   nisa103: {
     id: 'nisa103',
     arabic: 'إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَوْقُوتًا',
-    source: { en: "Qur'an, An-Nisa 4:103", id: "Al-Qur'an, An-Nisa 4:103", ms: "Al-Quran, An-Nisa' 4:103", ar: 'القرآن، النساء ٤:١٠٣' },
+    source: { en: "Surah An-Nisa' · 4:103", id: "QS. An-Nisa' · 4:103", ms: "Surah An-Nisa' · 4:103", ar: 'سورة النساء · ٤:١٠٣' },
     meaning: {
       en: 'Indeed, prayer has been decreed upon the believers at fixed times.',
-      id: 'Sungguh, salat itu kewajiban yang ditentukan waktunya atas orang-orang beriman.',
+      id: 'Sungguh, salat itu adalah kewajiban yang ditentukan waktunya atas orang-orang yang beriman.',
       ms: 'Sesungguhnya solat itu kewajipan yang ditentukan waktunya ke atas orang beriman.',
       ar: 'إنّ الصلاة فُرضت على المؤمنين في أوقات محدّدة.',
     },
@@ -1108,7 +1120,7 @@ export const SCRIPTURE: Record<'nisa103' | 'bukhari527' | 'jumuah9' | 'muminun1'
   bukhari527: {
     id: 'bukhari527',
     arabic: 'الصَّلَاةُ عَلَى وَقْتِهَا',
-    source: { en: 'Sahih al-Bukhari 527 (excerpt)', id: 'Shahih al-Bukhari 527 (kutipan)', ms: 'Sahih al-Bukhari 527 (petikan)', ar: 'صحيح البخاري ٥٢٧ (مقتطف)' },
+    source: { en: 'Sahih al-Bukhari · 527', id: 'HR. Bukhari · 527', ms: 'Sahih al-Bukhari · 527', ar: 'صحيح البخاري · ٥٢٧' },
     meaning: {
       en: 'Asked which deed is most beloved to Allah, the Prophet answered: prayer at its proper time.',
       id: 'Ditanya amal apa yang paling dicintai Allah, Nabi menjawab: salat pada waktunya.',
@@ -1119,10 +1131,10 @@ export const SCRIPTURE: Record<'nisa103' | 'bukhari527' | 'jumuah9' | 'muminun1'
   jumuah9: {
     id: 'jumuah9',
     arabic: 'يَا أَيُّهَا الَّذِينَ آمَنُوا إِذَا نُودِيَ لِلصَّلَاةِ مِنْ يَوْمِ الْجُمُعَةِ فَاسْعَوْا إِلَىٰ ذِكْرِ اللَّهِ وَذَرُوا الْبَيْعَ',
-    source: { en: "Qur'an, Al-Jumu'ah 62:9 (excerpt)", id: "Al-Qur'an, Al-Jumu'ah 62:9 (kutipan)", ms: 'Al-Quran, Al-Jumuah 62:9 (petikan)', ar: 'القرآن، الجمعة ٦٢:٩ (مقتطف)' },
+    source: { en: "Surah Al-Jumu'ah · 62:9", id: "QS. Al-Jumu'ah · 62:9", ms: 'Surah Al-Jumuah · 62:9', ar: 'سورة الجمعة · ٦٢:٩' },
     meaning: {
       en: 'O you who believe, when the call is made for prayer on Friday, hasten to the remembrance of Allah and leave off trade.',
-      id: 'Wahai orang beriman, apabila diseru untuk salat pada hari Jumat, bersegeralah mengingat Allah dan tinggalkan jual beli.',
+      id: 'Wahai orang-orang yang beriman, apabila diseru untuk salat pada hari Jumat, bersegeralah mengingat Allah dan tinggalkan jual beli.',
       ms: 'Wahai orang beriman, apabila diseru untuk solat pada hari Jumaat, segeralah mengingati Allah dan tinggalkan jual beli.',
       ar: 'يا أيها المؤمنون، إذا نودي للصلاة يوم الجمعة فامضوا إلى ذكر الله واتركوا البيع.',
     },
@@ -1130,10 +1142,10 @@ export const SCRIPTURE: Record<'nisa103' | 'bukhari527' | 'jumuah9' | 'muminun1'
   muminun1: {
     id: 'muminun1',
     arabic: 'قَدْ أَفْلَحَ الْمُؤْمِنُونَ ۝ الَّذِينَ هُمْ فِي صَلَاتِهِمْ خَاشِعُونَ',
-    source: { en: "Qur'an, Al-Mu'minun 23:1-2", id: "Al-Qur'an, Al-Mu'minun 23:1-2", ms: "Al-Quran, Al-Mu'minun 23:1-2", ar: 'القرآن، المؤمنون ٢٣:١-٢' },
+    source: { en: "Surah Al-Mu'minun · 23:1–2", id: "QS. Al-Mu'minun · 23:1–2", ms: "Surah Al-Mu'minun · 23:1–2", ar: 'سورة المؤمنون · ٢٣:١–٢' },
     meaning: {
       en: 'Successful indeed are the believers, those who are humble in their prayer.',
-      id: 'Sungguh beruntung orang-orang beriman, yaitu yang khusyuk dalam salatnya.',
+      id: 'Sungguh beruntung orang-orang yang beriman, yaitu orang-orang yang khusyuk dalam salatnya.',
       ms: 'Sungguh berjaya orang beriman, iaitu mereka yang khusyuk dalam solatnya.',
       ar: 'فاز المؤمنون الذين يخشعون في صلاتهم.',
     },
@@ -1141,7 +1153,7 @@ export const SCRIPTURE: Record<'nisa103' | 'bukhari527' | 'jumuah9' | 'muminun1'
   muslim482: {
     id: 'muslim482',
     arabic: 'أَقْرَبُ مَا يَكُونُ الْعَبْدُ مِنْ رَبِّهِ وَهُوَ سَاجِدٌ فَأَكْثِرُوا الدُّعَاءَ',
-    source: { en: 'Sahih Muslim 482', id: 'Shahih Muslim 482', ms: 'Sahih Muslim 482', ar: 'صحيح مسلم ٤٨٢' },
+    source: { en: 'Sahih Muslim · 482', id: 'HR. Muslim · 482', ms: 'Sahih Muslim · 482', ar: 'صحيح مسلم · ٤٨٢' },
     meaning: {
       en: 'The closest a servant is to his Lord is while in prostration, so make much supplication.',
       id: 'Saat paling dekat seorang hamba dengan Rabbnya adalah ketika sujud, maka perbanyaklah doa.',

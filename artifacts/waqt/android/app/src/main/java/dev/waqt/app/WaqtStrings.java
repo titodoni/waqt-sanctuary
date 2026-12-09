@@ -77,38 +77,69 @@ public final class WaqtStrings {
             case "id":
                 return khushu
                         ? "Tetap tenang bersama salatmu. Membuka aplikasi hiburan akan memunculkan pengingat ini lagi."
-                        : "Jeda sejenak dari layar. Berandamu masih di sini 10 menit lagi.";
+                        : "Jeda sejenak dari layar. Pilih durasi fokus lalu mulai salatmu.";
             case "ms":
                 return khushu
                         ? "Kekal tenang dengan solat anda. Membuka aplikasi sosial akan memaparkan peringatan ini semula."
-                        : "Rehat seketika daripada skrin. Suapan anda masih di sini 10 minit lagi.";
+                        : "Rehat seketika daripada skrin. Pilih tempoh fokus dan mulakan solat anda.";
             case "ar":
                 return khushu
                         ? "ابقَ مع صلاتك بهدوء. العودة إلى التطبيقات ستعيد هذا التذكير."
-                        : "توقّف لحظة عن التصفح. ستبقى شاشتك هنا بعد ١٠ دقائق.";
+                        : "توقّف لحظة عن التصفح. اختر مدة التركيز ثم ابدأ صلاتك.";
             default:
                 return khushu
                         ? "Stay with your prayer. Returning to social apps brings this reminder back."
-                        : "Pause your feed. Your screen will still be here in 10 minutes.";
+                        : "Pause your feed. Choose your focus length and step into prayer.";
         }
     }
 
-    public static String verseCite(String lang, boolean khushu) {
+    public static String surahLabel(String lang, boolean khushu) {
+        switch (normLang(lang)) {
+            case "id": return khushu ? "QS. Al-Mu'minun · 23:1–2" : "QS. An-Nisa' · 4:103";
+            case "ms": return khushu ? "Surah Al-Mu'minun · 23:1–2" : "Surah An-Nisa' · 4:103";
+            case "ar": return khushu ? "سورة المؤمنون · ٢٣:١–٢" : "سورة النساء · ٤:١٠٣";
+            default: return khushu ? "Surah Al-Mu'minun · 23:1–2" : "Surah An-Nisa' · 4:103";
+        }
+    }
+
+    public static String verseMeaning(String lang, boolean khushu) {
         switch (normLang(lang)) {
             case "id":
-                return khushu
-                        ? "\"Sungguh beruntung orang-orang yang beriman, yaitu orang yang khusyuk dalam salatnya.\" (QS 23:1-2)"
-                        : "\"Sungguh, salat itu adalah kewajiban yang ditentukan waktunya atas orang-orang yang beriman.\" (QS 4:103)";
+                return verseMeaningId(khushu);
             case "ms":
                 return khushu
-                        ? "\"Sesungguhnya berjayalah orang-orang yang beriman, iaitu mereka yang khusyuk dalam solatnya.\" (23:1-2)"
-                        : "\"Sesungguhnya solat itu adalah satu ketetapan yang diwajibkan atas orang-orang yang beriman menurut waktunya.\" (4:103)";
+                        ? "\"Sesungguhnya berjayalah orang-orang yang beriman, iaitu mereka yang khusyuk dalam solatnya.\""
+                        : "\"Sesungguhnya solat itu adalah satu ketetapan yang diwajibkan atas orang-orang yang beriman menurut waktunya.\"";
             case "ar":
-                return khushu ? "سورة المؤمنون ١–٢" : "سورة النساء ١٠٣";
+                return "";
             default:
                 return khushu
-                        ? "\"Successful indeed are the believers—those who are humbly focused in their prayers.\" (23:1-2)"
-                        : "\"Indeed, prayer has been decreed upon the believers at specified times.\" (4:103)";
+                        ? "\"Successful indeed are the believers—those who are humbly focused in their prayers.\""
+                        : "\"Indeed, prayer has been decreed upon the believers at specified times.\"";
+        }
+    }
+
+    public static String verseMeaningId(boolean khushu) {
+        return khushu
+                ? "\"Sungguh beruntung orang-orang yang beriman, yaitu orang-orang yang khusyuk dalam salatnya.\""
+                : "\"Sungguh, salat itu adalah kewajiban yang ditentukan waktunya atas orang-orang yang beriman.\"";
+    }
+
+    public static String durationLabel(String lang) {
+        switch (normLang(lang)) {
+            case "id": return "Durasi khusyuk";
+            case "ms": return "Tempoh khusyuk";
+            case "ar": return "مدة الخشوع";
+            default: return "Khushu length";
+        }
+    }
+
+    public static String minChip(String lang, int mins) {
+        switch (normLang(lang)) {
+            case "id": return mins + " mnt";
+            case "ms": return mins + " min";
+            case "ar": return mins + " د";
+            default: return mins + "m";
         }
     }
 
@@ -121,12 +152,21 @@ public final class WaqtStrings {
         }
     }
 
-    public static String doneBtn(String lang) {
+    public static String plusFiveBtn(String lang) {
         switch (normLang(lang)) {
-            case "id": return "Saya Sudah Salat · Buka Waqt";
-            case "ms": return "Saya Sudah Solat · Buka Waqt";
-            case "ar": return "لقد صلّيت · افتح وقت";
-            default: return "I Have Prayed · Open Waqt";
+            case "id": return "+5 mnt";
+            case "ms": return "+5 min";
+            case "ar": return "+٥ د";
+            default: return "+5 min";
+        }
+    }
+
+    public static String finishedBtn(String lang) {
+        switch (normLang(lang)) {
+            case "id": return "Saya sudah selesai · Check-in";
+            case "ms": return "Saya sudah selesai · Daftar masuk";
+            case "ar": return "لقد انتهيت · تسجيل الصلاة";
+            default: return "I have finished · Check in";
         }
     }
 

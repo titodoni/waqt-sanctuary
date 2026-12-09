@@ -19,7 +19,10 @@ public final class WaqtPrefs {
     private static final String KEY_LANG = "lang";
     private static final String KEY_DEBUG_FORCE_UNTIL = "debug_force_until_ms";
     private static final String KEY_SNOOZE_UNTIL = "snooze_until_ms";
+    private static final String KEY_KHUSHU_STARTED = "khushu_started_ms";
     private static final String KEY_KHUSHU_UNTIL = "khushu_until_ms";
+    private static final String KEY_KHUSHU_DURATION = "khushu_duration_min";
+    private static final String KEY_PENDING_CHECKIN = "pending_checkin";
     private static final String KEY_SNOOZE_DELTA = "snooze_count_delta";
     private static final String KEY_RECLAIMED_DELTA = "reclaimed_minutes_delta";
 
@@ -132,22 +135,64 @@ public final class WaqtPrefs {
                 .apply();
     }
 
+    public int getKhushuDurationMin() {
+        int val = prefs.getInt(KEY_KHUSHU_DURATION, 10);
+        return Math.max(5, Math.min(30, val));
+    }
+
+    public void setKhushuDurationMin(int mins) {
+        int clamped = Math.max(5, Math.min(30, mins));
+        prefs.edit().putInt(KEY_KHUSHU_DURATION, clamped).apply();
+    }
+
     public long getKhushuUntilMs() {
         return prefs.getLong(KEY_KHUSHU_UNTIL, 0L);
     }
 
+    public long getKhushuStartedMs() {
+        return prefs.getLong(KEY_KHUSHU_STARTED, 0L);
+    }
+
     public void startKhushuMinutes(int mins) {
-        long until = System.currentTimeMillis() + mins * 60 * 1000L;
+        int clamped = Math.max(5, Math.min(30, mins));
+        long now = System.currentTimeMillis();
+        long until = now + clamped * 60 * 1000L;
+        prefs.edit()
+                .putInt(KEY_KHUSHU_DURATION, clamped)
+                .putLong(KEY_KHUSHU_STARTED, now)
+                .putLong(KEY_KHUSHU_UNTIL, until)
+                .apply();
+    }
+
+    public void extendKhushuMinutes(int addMins) {
+        long now = System.currentTimeMillis();
+        long base = Math.max(now, getKhushuUntilMs());
+        long until = base + Math.max(1, addMins) * 60 * 1000L;
         prefs.edit().putLong(KEY_KHUSHU_UNTIL, until).apply();
     }
 
-    public void completeKhushu(int minsCompleted) {
-        int reclaimed = prefs.getInt(KEY_RECLAIMED_DELTA, 0) + minsCompleted;
+    public void completeKhushu() {
+        long now = System.currentTimeMillis();
+        long started = getKhushuStartedMs();
+        int elapsedMin = started > 0L
+                ? Math.max(1, (int) Math.round((now - started) / 60000.0))
+                : getKhushuDurationMin();
+        int reclaimed = prefs.getInt(KEY_RECLAIMED_DELTA, 0) + elapsedMin;
         prefs.edit()
+                .putLong(KEY_KHUSHU_STARTED, 0L)
                 .putLong(KEY_KHUSHU_UNTIL, 0L)
                 .putLong(KEY_DEBUG_FORCE_UNTIL, 0L)
+                .putBoolean(KEY_PENDING_CHECKIN, true)
                 .putInt(KEY_RECLAIMED_DELTA, reclaimed)
                 .apply();
+    }
+
+    public boolean consumePendingCheckin() {
+        boolean val = prefs.getBoolean(KEY_PENDING_CHECKIN, false);
+        if (val) {
+            prefs.edit().putBoolean(KEY_PENDING_CHECKIN, false).apply();
+        }
+        return val;
     }
 
     public int consumeSnoozeDelta() {

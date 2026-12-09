@@ -20,6 +20,8 @@ interface WaqtGuardNative {
     lang: string,
   ): Promise<void>;
   getPermissions(): Promise<WaqtGuardPermissions>;
+  consumePendingCheckin(): Promise<{ pending: boolean; reclaimedMin: number }>;
+  saveJsonToDevice(fileName: string, content: string): Promise<{ saved: boolean; uri: string | null }>;
   setDebugForce(minutes: number): Promise<{ until: number }>;
   requestNotificationPermission(): Promise<{ granted: boolean }>;
   scheduleTestAdhan(delaySeconds: number, prayerLabel: string): Promise<{ scheduled: boolean; delaySeconds: number }>;
@@ -46,6 +48,12 @@ export const WaqtGuard: WaqtGuardNative = nativeModule ?? {
       debugForceUntil: 0,
       lastSyncedAt: 0,
     };
+  },
+  async consumePendingCheckin() {
+    return { pending: false, reclaimedMin: 0 };
+  },
+  async saveJsonToDevice(_fileName: string, _content: string) {
+    return { saved: false, uri: null };
   },
   async setDebugForce(_minutes: number) {
     return { until: 0 };

@@ -174,10 +174,20 @@ export function ScriptureCard({ s, testID }: { s: Scripture; testID?: string }) 
   const lang = settings.lang;
   return (
     <View testID={testID} style={[styles.scripture, { borderColor: c.border, backgroundColor: c.card }]}>
+      <T variant="small" color={c.primary} style={{ textAlign: 'center', fontSize: 12, fontFamily: lang === 'ar' ? F.arabicBold : F.bold, letterSpacing: 0.3 }}>
+        {s.source[lang]}
+      </T>
       <Text style={{ fontFamily: F.arabic, fontSize: 22, lineHeight: 42, color: c.foreground, textAlign: 'center', writingDirection: 'rtl' }}>{s.arabic}</Text>
-      {lang !== 'ar' ? <T variant="small" style={{ textAlign: 'center', fontStyle: 'italic' }} color={c.secondaryForeground}>{s.meaning[lang]}</T> : null}
-      {lang !== 'en' ? <T variant="small" style={{ textAlign: 'center' }}>{s.meaning.en}</T> : null}
-      <T variant="small" color={c.primary} style={{ textAlign: 'center', fontSize: 11, fontFamily: lang === 'ar' ? F.arabicBold : F.medium }}>{s.source[lang]}</T>
+      {lang !== 'ar' ? (
+        <T variant="small" style={{ textAlign: 'center', fontStyle: 'italic' }} color={c.secondaryForeground}>
+          {s.meaning[lang]}
+        </T>
+      ) : null}
+      {lang !== 'id' ? (
+        <T variant="small" style={{ textAlign: 'center' }} color={c.mutedForeground}>
+          {s.meaning.id}
+        </T>
+      ) : null}
     </View>
   );
 }
