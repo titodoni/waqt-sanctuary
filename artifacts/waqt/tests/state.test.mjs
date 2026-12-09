@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dedupeFocusLog, dedupeRecords, filterPendingNativeWindows, mergePersistedSettings, normalizeRest, overlapsRest, selectActiveWindow, toggleRest, upsertRecord } from '../lib/state.ts';
+import { dedupeFocusLog, dedupeRecords, filterPendingNativeWindows, mergePersistedSettings, normalizeRest, overlapsRest, selectActiveWindow, buildMultiDayWindows, toggleRest, upsertRecord } from '../lib/state.ts';
 import { buildOverpassQuery, parseOverpassMosques } from '../lib/overpass.ts';
 import { inferMethodForCoords } from '../lib/cities.ts';
 
@@ -107,7 +107,7 @@ test('selectActiveWindow returns null on empty or stale schedule and matches ove
     { key: 'isha', start: now - 3600_000, end: now + 5 * 3600_000 },
   ];
   assert.equal(selectActiveWindow(windows, null, now), null);
-  assert.equal(selectActiveWindow(windows, now - 25 * 3600_000, now), null);
+  assert.equal(selectActiveWindow(windows, now - 25 * 3600_000, now)?.key, 'isha'); // old sync still valid
   assert.equal(selectActiveWindow(windows, now - 1000, now)?.key, 'isha');
   assert.equal(selectActiveWindow(windows, now - 1000, now + 6 * 3600_000), null);
 });
@@ -133,4 +133,15 @@ test('filterPendingNativeWindows excludes already-prayed windows so apps unblock
     filterPendingNativeWindows(windows, [{ id: '2026-12-09:maghrib' }, { id: '2026-12-09:isha' }]),
     [],
   );
+});
+
+test('buildMultiDayWindows spans days and chains Isha to the next Fajr', () => {
+  const H = 3600_000;
+  const day = (dateKey, base) => ({ dateKey, times: { fajr: base + 5 * H, sunrise: base + 6 * H, dhuhr: base + 12 * H, asr: base + 15 * H, maghrib: base + 18 * H, isha: base + 19 * H } });
+  const w = buildMultiDayWindows([day('d1', 0), day('d2', 24 * H)]);
+  assert.equal(w.length, 10);
+  const isha1 = w.find((x) => x.dayKey === 'd1' && x.prayer === 'isha');
+  assert.equal(isha1.end, 24 * H + 5 * H);
+  assert.equal(w.find((x) => x.dayKey === 'd2' && x.prayer === 'isha').end, 24 * H + 5 * H + 24 * H);
+  assert.equal(selectActiveWindow(w.map((x) => ({ key: x.prayer, start: x.start, end: x.end })), 1, 24 * H + 13 * H)?.key, 'dhuhr');
 });

@@ -17,7 +17,7 @@ export default function NowScreen() {
   const c = useColors();
   const { t, settings, devTools, records, snoozes, focus, clearSnooze, saveRecord, startFocus, logFocus, isRTL } = useApp();
   const { top, bottom } = useWebInsets();
-  const { now, schedule, today, loading, error, isCached, refetch, fetching } = usePrayerTimes();
+  const { now, schedule, nativeWindows, today, loading, error, isCached, refetch, fetching } = usePrayerTimes();
   const loc = useLocationSync();
   const [mosqueOpen, setMosqueOpen] = useState(false);
   const [qiblaOpen, setQiblaOpen] = useState(false);
@@ -66,8 +66,8 @@ export default function NowScreen() {
   }, [nativeGuard, checkGuard]);
 
   useEffect(() => {
-    syncNativeGuard(settings, schedule, records);
-  }, [settings, schedule, records]);
+    syncNativeGuard(settings, nativeWindows, records);
+  }, [settings, nativeWindows, records]);
 
   const recMap = useMemo(() => new Map<string, PrayerRecord>(records.map((r) => [r.id, r])), [records]);
   const target = schedule?.active ?? schedule?.upcoming ?? null;

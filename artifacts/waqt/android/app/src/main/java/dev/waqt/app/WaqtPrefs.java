@@ -27,8 +27,6 @@ public final class WaqtPrefs {
     private static final String KEY_SNOOZE_DELTA = "snooze_count_delta";
     private static final String KEY_RECLAIMED_DELTA = "reclaimed_minutes_delta";
 
-    private static final long STALE_SCHEDULE_MS = 24L * 60L * 60L * 1000L;
-
     private final SharedPreferences prefs;
 
     public WaqtPrefs(Context context) {
@@ -240,7 +238,7 @@ public final class WaqtPrefs {
         if (now < prefs.getLong(KEY_COMPLETED_UNTIL, 0L)) {
             return null;
         }
-        if (raw == null || raw.isEmpty() || syncedAt <= 0L || (now - syncedAt) > STALE_SCHEDULE_MS) {
+        if (raw == null || raw.isEmpty() || syncedAt <= 0L) {
             return null;
         }
         try {

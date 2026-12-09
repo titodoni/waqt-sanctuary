@@ -76,6 +76,34 @@ export interface NativeScheduleWindow {
   end: number;
 }
 
+interface DayLike {
+  dateKey: string;
+  times: Record<'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', number>;
+}
+
+/**
+ * Flatten consecutive days into prayer windows (Fajr->sunrise, Dhuhr->Asr, Asr->Maghrib,
+ * Maghrib->Isha, Isha->next Fajr). The native guard enforces from this list while the app is
+ * closed, so it must span several days. Days are expected sorted ascending.
+ */
+export function buildMultiDayWindows(days: DayLike[]): Array<{ dayKey: string; prayer: string; start: number; end: number }> {
+  const out: Array<{ dayKey: string; prayer: string; start: number; end: number }> = [];
+  days.forEach((d, i) => {
+    const next = days[i + 1];
+    const ends = {
+      fajr: d.times.sunrise,
+      dhuhr: d.times.asr,
+      asr: d.times.maghrib,
+      maghrib: d.times.isha,
+      isha: next ? next.times.fajr : d.times.fajr + 86400000,
+    };
+    (['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const).forEach((prayer) => {
+      out.push({ dayKey: d.dateKey, prayer, start: d.times[prayer], end: ends[prayer] });
+    });
+  });
+  return out;
+}
+
 /**
  * Filter prayer windows down to ONLY unprayed windows for the native Android guard.
  * Once a prayer is logged in `records` (`${dayKey}:${prayer}`), it must no longer block apps.
@@ -92,7 +120,7 @@ export function filterPendingNativeWindows(
 
 /**
  * Pure mirror of WaqtPrefs.getActivePrayerLabel window matching.
- * Returns null if windows are empty, schedule is stale (>24h), or no window contains `now`.
+ * Returns null if windows are empty, never synced, or no window contains `now`.
  */
 export function selectActiveWindow(
   windows: NativeScheduleWindow[],
@@ -100,7 +128,8 @@ export function selectActiveWindow(
   now: number,
 ): NativeScheduleWindow | null {
   if (!windows.length) return null;
-  if (syncedAt == null || now - syncedAt > 24 * 3600000) return null;
+  // Windows are absolute timestamps, so an old sync is harmless: it simply has no window for `now`.
+  if (syncedAt == null) return null;
   for (const w of windows) {
     if (now >= w.start && now < w.end) return w;
   }
