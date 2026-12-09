@@ -11,7 +11,7 @@ import { APK_URL } from '@/lib/links';
 import { hasNativeAndroidGuard, syncNativeGuard, WaqtGuard } from '@/lib/nativeGuard';
 import { clockTime, formatCountdown, kmToMakkah, localDate, METHOD_SHORT, METHODS, PrayerWindow } from '@/lib/prayer';
 import { haptic } from '@/lib/haptics';
-import { Btn, Card, F, FadeIn, Skeleton, T, useWebInsets } from '@/components/ui';
+import { Btn, Card, dirProps, F, FadeIn, Skeleton, T, useWebInsets } from '@/components/ui';
 import { AmbientGlow, LocationNotice, MethodSheet, MosqueSheet, PrayerDetailSheet, PrayerTiles, QiblaSheet, SunArc, useSky } from '@/components/prayer';
 
 export default function NowScreen() {
@@ -78,7 +78,9 @@ export default function NowScreen() {
       <ScrollView contentContainerStyle={{ paddingTop: top + 10, paddingBottom: bottom + 110, paddingHorizontal: 18, gap: 12 }} showsVerticalScrollIndicator={false}>
         <FadeIn style={styles.header}>
           <View style={styles.headerTop}>
-            <T variant="display" style={{ fontSize: 28, lineHeight: 34, fontFamily: F.display, letterSpacing: -0.6 }}>waqt<T variant="display" color={c.primary} style={{ fontSize: 28, fontFamily: F.display }}>.</T></T>
+            <View {...(dirProps(false) as object)}>
+              <T variant="display" style={{ fontSize: 28, lineHeight: 34, fontFamily: F.display, letterSpacing: -0.6, writingDirection: 'ltr', textAlign: 'left' }}>waqt<T variant="display" color={c.primary} style={{ fontSize: 28, fontFamily: F.display, writingDirection: 'ltr' }}>.</T></T>
+            </View>
             <Pressable testID="location-pill" onPress={loc.sync} accessibilityRole="button" accessibilityLabel={t('syncGps')} style={[styles.pill, { borderColor: c.border, backgroundColor: c.card }]}>
               <Feather name={settings.location.source === 'gps' ? 'navigation' : 'map-pin'} size={12} color={c.primary} />
               <T variant="small" color={c.foreground} numberOfLines={1} style={{ maxWidth: 180, fontSize: 11.5 }}>

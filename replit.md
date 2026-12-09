@@ -1,45 +1,30 @@
-# [Project name]
+# waqt. (`waqt-sanctuary`)
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+Calm, private, anti-riyaa prayer-on-time companion: Expo / React Native app (`artifacts/waqt/`), native Android app blocker (`dev.waqt.app`), and browser simulation web demo.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- `pnpm --filter @workspace/waqt run dev` — start Expo Metro dev server
+- `pnpm --filter @workspace/waqt run build` — build static Expo Go bundles (`scripts/build.js`) and export web demo (`build:web` → `web-build/`)
+- `pnpm --filter @workspace/waqt run build:web` — export Expo web demo (`expo export -p web --output-dir web-build`)
+- `pnpm --filter @workspace/waqt run serve` — serve `static-build/` + `web-build/` via `server/serve.js` (web demo at `/`, SPA fallback for routes, Expo Go page at `/expo` and `/expo-go`, native manifests via `expo-platform` header)
+- `pnpm --filter @workspace/waqt run typecheck` — TypeScript check for the app
+- `node artifacts/waqt/tests/state.test.mjs` — state/record/rest-mode unit tests
+- `pnpm run typecheck` — workspace-wide typecheck
 
-## Stack
+## Where Things Live
 
-- pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+- `artifacts/waqt/app/` — Expo Router screens (`(tabs)/{index,stats,you}.tsx`, `takeover.tsx`, `focus.tsx`, `scroll.tsx`, `+not-found.tsx`)
+- `artifacts/waqt/lib/` — prayer window calculations (`prayer.ts`), pure state helpers (`state.ts`), stats (`stats.ts`), 4-language i18n (`i18n.ts`), native guard bridge (`nativeGuard.ts`), release APK URL (`links.ts`)
+- `artifacts/waqt/android/app/src/main/java/dev/waqt/app/` — native Android blocker (`WaqtAccessibilityService`, `WaqtOverlayManager`, `WaqtGuardService`, `WaqtGuardModule`, `WaqtGuardPackage`, `WaqtPrefs`)
+- `artifacts/waqt/server/serve.js` — zero-dependency Node static server for Expo Go + web demo
+- `.github/workflows/build-android-apk.yml` — builds the signed release APK (JDK 21, Node 22) and publishes to release tag `latest-apk`
+- `TEST_REPORT.md` — manual real-device APK QA checklist
 
-## Where things live
+## Product Rules & Gotchas
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
-
-## Architecture decisions
-
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
-
-## Product
-
-_Describe the high-level user-facing capabilities of this app once they exist._
-
-## User preferences
-
-_Populate as you build — explicit user instructions worth remembering across sessions._
-
-## Gotchas
-
-_Populate as you build — sharp edges, "always run X before Y" rules._
-
-## Pointers
-
-- See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+- **Three tabs only**: Now, Stats, You. No accounts, leaderboards, or score sharing (invite link only).
+- **Copy & tone**: Calm, zero-guilt; CTA is **Enter Prayer** (never "Lock In & Pray"). Malay uses *Solat*.
+- **Languages & themes**: EN / ID / MS / AR (with automatic RTL mirroring) and Obsidian Dark / Alabaster Light themes.
+- **Honest scope**: Web build is a browser simulation; real system-level app blocking is Android-only via the APK (`WaqtGuard` inspects only foreground app package names, never screen content).
+- **Toolchain**: Workspace uses `pnpm` only (`npm` is blocked by preinstall). Android Gradle builds require JDK 21 (`/usr/lib/jvm/java-21-openjdk-amd64`), not JDK 25.
