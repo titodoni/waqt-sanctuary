@@ -40,32 +40,123 @@ export function AmbientGlow({ tint, height = 260 }: { tint: string; height?: num
   );
 }
 
-/** Sun arc: horizon line, dashed remaining path, gold elapsed path, softly pulsing orb. */
-export function SunArc({ progress, children }: { progress: number; children?: React.ReactNode }) {
+const NIGHT_STARS: { x: number; y: number; r: number; group: 0 | 1 }[] = [
+  { x: 48, y: 58, r: 1.4, group: 0 },
+  { x: 76, y: 34, r: 1.8, group: 1 },
+  { x: 112, y: 24, r: 1.2, group: 0 },
+  { x: 148, y: 18, r: 1.5, group: 1 },
+  { x: 188, y: 24, r: 1.3, group: 0 },
+  { x: 224, y: 36, r: 1.7, group: 1 },
+  { x: 254, y: 62, r: 1.3, group: 0 },
+  { x: 64, y: 92, r: 1.1, group: 1 },
+  { x: 238, y: 94, r: 1.1, group: 0 },
+];
+
+/** Sun / Moon arc: horizon line, dashed remaining path, elapsed arc, softly pulsing orb (moon + twinkling stars at night). */
+export function SunArc({ progress, night = false, children }: { progress: number; night?: boolean; children?: React.ReactNode }) {
   const c = useColors();
   const p = Math.min(1, Math.max(0, progress));
   const R = 130, cx = 150, cy = 150;
   const x = cx - R * Math.cos(Math.PI * p);
   const y = cy - R * Math.sin(Math.PI * p);
   const pulse = useRef(new Animated.Value(0)).current;
+  const twinkleA = useRef(new Animated.Value(0)).current;
+  const twinkleB = useRef(new Animated.Value(1)).current;
+
   useEffect(() => {
     const loop = Animated.loop(Animated.sequence([
-      Animated.timing(pulse, { toValue: 1, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
-      Animated.timing(pulse, { toValue: 0, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
+      Animated.timing(pulse, { toValue: 1, duration: 2400, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
+      Animated.timing(pulse, { toValue: 0, duration: 2400, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
     ]));
     loop.start();
     return () => loop.stop();
   }, [pulse]);
+
+  useEffect(() => {
+    if (!night) return;
+    const loopA = Animated.loop(Animated.sequence([
+      Animated.timing(twinkleA, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
+      Animated.timing(twinkleA, { toValue: 0, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
+    ]));
+    const loopB = Animated.loop(Animated.sequence([
+      Animated.timing(twinkleB, { toValue: 0, duration: 3400, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
+      Animated.timing(twinkleB, { toValue: 1, duration: 3400, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
+    ]));
+    loopA.start();
+    loopB.start();
+    return () => {
+      loopA.stop();
+      loopB.stop();
+    };
+  }, [night, twinkleA, twinkleB]);
+
+  const isDark = c.scheme === 'dark';
+  const arcStroke = night ? (isDark ? '#D8C79B' : '#7C6C52') : c.gold;
+  const moonHalo = isDark ? '#C8D6F5' : '#8A7B64';
+  const starColor = isDark ? '#E9E2CE' : '#4A5268';
+
   return (
-    <View style={{ width: '100%', aspectRatio: 300 / 168 }}>
+    <View style={{ width: '100%', aspectRatio: 300 / 168, overflow: 'hidden', borderRadius: 16 }}>
       <Svg width="100%" height="100%" viewBox="0 0 300 168">
+        {night ? (
+          <>
+            <Defs>
+              <RadialGradient id="nightDome" cx="50%" cy="88%" rx="58%" ry="88%">
+                <Stop offset="0" stopColor={isDark ? '#1A233A' : '#26304A'} stopOpacity={isDark ? '0.52' : '0.16'} />
+                <Stop offset="0.7" stopColor={isDark ? '#0F1525' : '#1E2740'} stopOpacity={isDark ? '0.26' : '0.07'} />
+                <Stop offset="1" stopColor={isDark ? '#0A0D16' : '#182035'} stopOpacity="0" />
+              </RadialGradient>
+            </Defs>
+            <Path d="M20 150 A130 130 0 0 1 280 150 Z" fill="url(#nightDome)" />
+          </>
+        ) : null}
         <Path d="M20 150 A130 130 0 0 1 280 150" stroke={c.faint} strokeOpacity={0.55} strokeWidth={1.5} strokeDasharray="3 6" strokeLinecap="round" fill="none" />
-        {p > 0.001 ? <Path d={`M20 150 A130 130 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)}`} stroke={c.gold} strokeWidth={3} strokeLinecap="round" fill="none" /> : null}
+        {p > 0.001 ? <Path d={`M20 150 A130 130 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)}`} stroke={arcStroke} strokeWidth={3} strokeLinecap="round" fill="none" /> : null}
         <Line x1={4} y1={150} x2={296} y2={150} stroke={c.border} strokeWidth={1} />
       </Svg>
+
+      {night ? (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          {NIGHT_STARS.map((st, idx) => {
+            const anim = st.group === 0 ? twinkleA : twinkleB;
+            return (
+              <Animated.View
+                key={idx}
+                style={{
+                  position: 'absolute',
+                  left: `${(st.x / 300) * 100}%`,
+                  top: `${(st.y / 168) * 100}%`,
+                  width: st.r * 2.2,
+                  height: st.r * 2.2,
+                  borderRadius: st.r * 1.1,
+                  backgroundColor: starColor,
+                  opacity: anim.interpolate({ inputRange: [0, 1], outputRange: [0.2, 0.85] }),
+                  transform: [{ scale: anim.interpolate({ inputRange: [0, 1], outputRange: [0.75, 1.15] }) }],
+                }}
+              />
+            );
+          })}
+        </View>
+      ) : null}
+
       <View pointerEvents="none" style={[styles.orbWrap, { left: `${(x / 300) * 100}%`, top: `${(y / 168) * 100}%` }]}>
-        <Animated.View style={[styles.orbHalo, { backgroundColor: c.primary, opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.12, 0.26] }), transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1.25] }) }] }]} />
-        <View style={[styles.orb, { backgroundColor: c.gold, borderColor: c.card }]} />
+        <Animated.View
+          style={[
+            styles.orbHalo,
+            {
+              backgroundColor: night ? moonHalo : c.primary,
+              opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.14, 0.3] }),
+              transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.82, 1.26] }) }],
+            },
+          ]}
+        />
+        {night ? (
+          <View style={[styles.moonOrb, { backgroundColor: c.card, borderColor: arcStroke }]}>
+            <MaterialCommunityIcons name="moon-waning-crescent" size={13} color={arcStroke} />
+          </View>
+        ) : (
+          <View style={[styles.orb, { backgroundColor: c.gold, borderColor: c.card }]} />
+        )}
       </View>
       <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 22 }]}>{children}</View>
     </View>
@@ -403,6 +494,7 @@ const styles = StyleSheet.create({
   orbWrap: { position: 'absolute', width: 0, height: 0, alignItems: 'center', justifyContent: 'center' },
   orbHalo: { position: 'absolute', width: 40, height: 40, borderRadius: 20 },
   orb: { width: 16, height: 16, borderRadius: 8, borderWidth: 2 },
+  moonOrb: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   strip: { flexDirection: 'row', gap: 6 },
   tile: { flex: 1, alignItems: 'center', gap: 3, paddingVertical: 10, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, minHeight: 72 },
   cornerDot: { position: 'absolute', top: 7, right: 7, width: 6, height: 6, borderRadius: 3 },

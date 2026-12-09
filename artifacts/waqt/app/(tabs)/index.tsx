@@ -177,7 +177,7 @@ export default function NowScreen() {
                   </View>
                 )}
               </View>
-              <SunArc progress={progress}>
+              <SunArc progress={progress} night={target?.prayer === 'isha' || target?.prayer === 'maghrib'}>
                 <T variant="small" style={{ textAlign: 'center' }}>{headline}</T>
                 <T variant="number" style={{ textAlign: 'center', fontSize: 42, lineHeight: 48 }}>{countdown}</T>
               </SunArc>
