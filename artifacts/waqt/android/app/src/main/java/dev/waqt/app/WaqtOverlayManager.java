@@ -45,6 +45,7 @@ public final class WaqtOverlayManager {
 
         WaqtPrefs prefs = new WaqtPrefs(appContext);
         boolean dark = prefs.isDarkTheme();
+        String lang = prefs.getLang();
 
         int bgColor = dark ? Color.parseColor("#0A0A0C") : Color.parseColor("#F6F4EF");
         int cardColor = dark ? Color.parseColor("#141418") : Color.parseColor("#FFFFFF");
@@ -56,11 +57,12 @@ public final class WaqtOverlayManager {
         LinearLayout root = new LinearLayout(appContext);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER_VERTICAL);
+        root.setLayoutDirection(WaqtStrings.isRtl(lang) ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         root.setBackgroundColor(bgColor);
         int pad = dp(24);
         root.setPadding(pad, dp(48), pad, dp(36));
 
-        renderContent(root, prayerTitle, khushuMode, prefs, cardColor, textColor, mutedColor, accentColor, accentText);
+        renderContent(root, prayerTitle, khushuMode, prefs, lang, cardColor, textColor, mutedColor, accentColor, accentText);
 
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
@@ -84,6 +86,7 @@ public final class WaqtOverlayManager {
             String prayerTitle,
             boolean khushuMode,
             WaqtPrefs prefs,
+            String lang,
             int cardColor,
             int textColor,
             int mutedColor,
@@ -94,24 +97,22 @@ public final class WaqtOverlayManager {
         stopTicker();
 
         TextView badge = new TextView(appContext);
-        badge.setText(khushuMode ? "KHUSHU MODE · DUNYA ON PAUSE" : "WAQT · ADHAN ACTIVE");
+        badge.setText(WaqtStrings.badge(lang, khushuMode));
         badge.setTextColor(accentColor);
-        badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         badge.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         root.addView(badge);
 
         TextView title = new TextView(appContext);
-        title.setText(prayerTitle != null ? prayerTitle : "Prayer Time");
+        title.setText(prayerTitle != null && !prayerTitle.isEmpty() ? prayerTitle : WaqtStrings.prayerTimeTitle(lang));
         title.setTextColor(textColor);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 38);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 36);
         title.setTypeface(Typeface.SERIF, Typeface.NORMAL);
         title.setPadding(0, dp(8), 0, dp(8));
         root.addView(title);
 
         TextView sub = new TextView(appContext);
-        sub.setText(khushuMode
-                ? "Stay locked in for 10 minutes. Returning to social apps brings this reminder right back."
-                : "Pause your feed. Your screen will still be here in 10 minutes.");
+        sub.setText(WaqtStrings.subtitle(lang, khushuMode));
         sub.setTextColor(mutedColor);
         sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         sub.setPadding(0, 0, 0, dp(16));
@@ -137,9 +138,7 @@ public final class WaqtOverlayManager {
         card.addView(arabic);
 
         TextView cite = new TextView(appContext);
-        cite.setText(khushuMode
-                ? "\"Successful indeed are the believers—those who are humbly focused in their prayers.\" (23:1-2)"
-                : "\"Indeed, prayer has been decreed upon the believers at specified times.\" (4:103)");
+        cite.setText(WaqtStrings.verseCite(lang, khushuMode));
         cite.setTextColor(mutedColor);
         cite.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         cite.setPadding(0, dp(8), 0, 0);
@@ -175,7 +174,7 @@ public final class WaqtOverlayManager {
             };
             handler.post(khushuTicker);
 
-            TextView doneBtn = makeButton("I Have Prayed · Open Waqt", accentColor, accentText);
+            TextView doneBtn = makeButton(WaqtStrings.doneBtn(lang), accentColor, accentText);
             doneBtn.setOnClickListener(v -> {
                 prefs.completeKhushu(10);
                 dismiss();
@@ -187,14 +186,14 @@ public final class WaqtOverlayManager {
             spacer.setPadding(0, dp(20), 0, 0);
             root.addView(spacer);
 
-            TextView lockBtn = makeButton("Enter Prayer (10 min)", accentColor, accentText);
+            TextView lockBtn = makeButton(WaqtStrings.enterPrayerBtn(lang, 10), accentColor, accentText);
             lockBtn.setOnClickListener(v -> {
                 prefs.startKhushuMinutes(10);
-                renderContent(root, prayerTitle, true, prefs, cardColor, textColor, mutedColor, accentColor, accentText);
+                renderContent(root, prayerTitle, true, prefs, lang, cardColor, textColor, mutedColor, accentColor, accentText);
             });
             root.addView(lockBtn);
 
-            TextView snoozeBtn = makeButton("Hold 5s to Snooze (5 min)", cardColor, mutedColor);
+            TextView snoozeBtn = makeButton(WaqtStrings.holdSnoozeBtn(lang), cardColor, mutedColor);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
@@ -218,7 +217,7 @@ public final class WaqtOverlayManager {
                                 return;
                             }
                             double rem = (5000L - elapsed) / 1000.0;
-                            snoozeBtn.setText(String.format("Keep holding (%.1fs)...", rem));
+                            snoozeBtn.setText(WaqtStrings.keepHoldingBtn(lang, rem));
                             handler.postDelayed(this, 100L);
                         }
                     };
@@ -226,7 +225,7 @@ public final class WaqtOverlayManager {
                     return true;
                 } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                     if (holdTick[0] != null) handler.removeCallbacks(holdTick[0]);
-                    snoozeBtn.setText("Hold 5s to Snooze (5 min)");
+                    snoozeBtn.setText(WaqtStrings.holdSnoozeBtn(lang));
                     return true;
                 }
                 return false;

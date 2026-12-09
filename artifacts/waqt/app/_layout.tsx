@@ -9,7 +9,7 @@ import { Fraunces_400Regular, Fraunces_600SemiBold } from '@expo-google-fonts/fr
 import { DMSans_400Regular, DMSans_500Medium, DMSans_700Bold } from '@expo-google-fonts/dm-sans';
 import { NotoNaskhArabic_400Regular, NotoNaskhArabic_600SemiBold } from '@expo-google-fonts/noto-naskh-arabic';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { router, Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { AppProvider, useApp } from '@/context/AppContext';
@@ -23,13 +23,21 @@ const queryClient = new QueryClient();
 function RootLayoutNav() {
   const { isRTL, settings } = useApp();
   const c = useColors();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (!settings.onboarded && pathname !== '/onboarding') {
+      router.replace('/onboarding');
+    }
+  }, [settings.onboarded, pathname]);
+
   return (
     <View {...({ dir: dirProps(isRTL).dir } as object)} style={[{ flex: 1, backgroundColor: c.background }, dirProps(isRTL).style]}>
       <StatusBar style={settings.theme === 'dark' ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.background } }}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="onboarding" options={{ presentation: 'fullScreenModal', gestureEnabled: false, animation: 'fade' }} />
         <Stack.Screen name="takeover" options={{ presentation: 'fullScreenModal', gestureEnabled: false, animation: 'fade' }} />
-        <Stack.Screen name="scroll" options={{ presentation: 'fullScreenModal', gestureEnabled: false, animation: 'fade' }} />
         <Stack.Screen name="focus" options={{ presentation: 'fullScreenModal', gestureEnabled: false, animation: 'fade' }} />
       </Stack>
     </View>

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dedupeFocusLog, dedupeRecords, normalizeRest, overlapsRest, toggleRest, upsertRecord } from '../lib/state.ts';
+import { dedupeFocusLog, dedupeRecords, mergePersistedSettings, normalizeRest, overlapsRest, selectActiveWindow, toggleRest, upsertRecord } from '../lib/state.ts';
 import { buildOverpassQuery, parseOverpassMosques } from '../lib/overpass.ts';
+import { inferMethodForCoords } from '../lib/cities.ts';
 
 const original = {
   id: '2026-12-07:dhuhr', dayKey: '2026-12-07', prayer: 'dhuhr',
@@ -86,4 +87,36 @@ test('overpass query includes building=mosque and musholla/surau patterns', () =
   assert.match(q, /musholla/i);
   assert.match(q, /surau/i);
   assert.match(q, /around:2000,-6\.2088,106\.8456/);
+});
+
+test('mergePersistedSettings strips retired demo keys from legacy storage', () => {
+  const merged = mergePersistedSettings(
+    { lang: 'en', theme: 'dark', onboarded: false },
+    { lang: 'id', statsMode: 'sample', fridayPreview: true, onboarded: true },
+  );
+  assert.equal(merged.lang, 'id');
+  assert.equal(merged.onboarded, true);
+  assert.equal('statsMode' in merged, false);
+  assert.equal('fridayPreview' in merged, false);
+});
+
+test('selectActiveWindow returns null on empty or stale schedule and matches overnight Isha-to-Fajr', () => {
+  const now = 1_700_000_000_000;
+  assert.equal(selectActiveWindow([], now, now), null);
+  const windows = [
+    { key: 'isha', start: now - 3600_000, end: now + 5 * 3600_000 },
+  ];
+  assert.equal(selectActiveWindow(windows, null, now), null);
+  assert.equal(selectActiveWindow(windows, now - 25 * 3600_000, now), null);
+  assert.equal(selectActiveWindow(windows, now - 1000, now)?.key, 'isha');
+  assert.equal(selectActiveWindow(windows, now - 1000, now + 6 * 3600_000), null);
+});
+
+test('inferMethodForCoords picks regional calculation authorities', () => {
+  assert.equal(inferMethodForCoords(-6.2088, 106.8456), 20); // Jakarta -> KEMENAG
+  assert.equal(inferMethodForCoords(3.139, 101.6869), 17);   // Kuala Lumpur -> JAKIM
+  assert.equal(inferMethodForCoords(1.3521, 103.8198), 11);  // Singapore -> MUIS
+  assert.equal(inferMethodForCoords(21.4225, 39.8262), 4);   // Makkah -> Umm al-Qura
+  assert.equal(inferMethodForCoords(40.7128, -74.006), 2);   // New York -> ISNA
+  assert.equal(inferMethodForCoords(51.5072, -0.1276), 3);   // London -> MWL
 });

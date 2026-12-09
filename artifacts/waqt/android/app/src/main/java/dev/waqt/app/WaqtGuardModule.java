@@ -1,7 +1,10 @@
 package dev.waqt.app;
 
+import android.Manifest;
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
@@ -9,6 +12,8 @@ import android.provider.Settings;
 import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 
 import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.Promise;
@@ -17,11 +22,14 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule;
 import com.facebook.react.bridge.ReactMethod;
 import com.facebook.react.bridge.ReadableArray;
 import com.facebook.react.bridge.WritableMap;
+import com.facebook.react.modules.core.PermissionAwareActivity;
+import com.facebook.react.modules.core.PermissionListener;
 
 import java.util.HashSet;
 import java.util.Set;
 
 public class WaqtGuardModule extends ReactContextBaseJavaModule {
+    private static final int REQ_POST_NOTIFICATIONS = 4109;
 
     public WaqtGuardModule(ReactApplicationContext reactContext) {
         super(reactContext);
@@ -86,10 +94,12 @@ public class WaqtGuardModule extends ReactContextBaseJavaModule {
             boolean batteryIgnored = pm != null && pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
 
             WritableMap res = Arguments.createMap();
+            res.putBoolean("notifications", hasNotificationPermission(ctx));
             res.putBoolean("overlay", Settings.canDrawOverlays(ctx));
             res.putBoolean("accessibility", isAccessibilityEnabled(ctx));
             res.putBoolean("batteryIgnored", batteryIgnored);
-            res.putBoolean("demoForceWindow", prefs.isDemoForceWindow());
+            res.putDouble("debugForceUntil", (double) prefs.getDebugForceUntilMs());
+            res.putDouble("lastSyncedAt", (double) prefs.getLastSyncedAtMs());
             promise.resolve(res);
         } catch (Exception e) {
             promise.reject("PERMISSIONS_ERROR", e);
@@ -97,16 +107,63 @@ public class WaqtGuardModule extends ReactContextBaseJavaModule {
     }
 
     @ReactMethod
-    public void setDemoForceWindow(boolean enabled, Promise promise) {
+    public void requestNotificationPermission(Promise promise) {
+        try {
+            Context ctx = getReactApplicationContext();
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || hasNotificationPermission(ctx)) {
+                WritableMap res = Arguments.createMap();
+                res.putBoolean("granted", true);
+                promise.resolve(res);
+                return;
+            }
+            Activity activity = getCurrentActivity();
+            if (activity instanceof PermissionAwareActivity) {
+                PermissionAwareActivity paa = (PermissionAwareActivity) activity;
+                paa.requestPermissions(
+                        new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                        REQ_POST_NOTIFICATIONS,
+                        new PermissionListener() {
+                            @Override
+                            public boolean onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+                                if (requestCode != REQ_POST_NOTIFICATIONS) return false;
+                                boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+                                WritableMap res = Arguments.createMap();
+                                res.putBoolean("granted", granted);
+                                promise.resolve(res);
+                                return true;
+                            }
+                        }
+                );
+            } else if (activity != null) {
+                ActivityCompat.requestPermissions(
+                        activity,
+                        new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                        REQ_POST_NOTIFICATIONS
+                );
+                WritableMap res = Arguments.createMap();
+                res.putBoolean("granted", hasNotificationPermission(ctx));
+                promise.resolve(res);
+            } else {
+                WritableMap res = Arguments.createMap();
+                res.putBoolean("granted", false);
+                promise.resolve(res);
+            }
+        } catch (Exception e) {
+            promise.reject("NOTIF_PERMISSION_ERROR", e);
+        }
+    }
+
+    @ReactMethod
+    public void setDebugForce(int minutes, Promise promise) {
         try {
             Context ctx = getReactApplicationContext();
             WaqtPrefs prefs = new WaqtPrefs(ctx);
-            prefs.setDemoForceWindow(enabled);
+            long until = prefs.setDebugForceMinutes(minutes);
             WritableMap res = Arguments.createMap();
-            res.putBoolean("enabled", enabled);
+            res.putDouble("until", (double) until);
             promise.resolve(res);
         } catch (Exception e) {
-            promise.reject("DEMO_WINDOW_ERROR", e);
+            promise.reject("DEBUG_FORCE_ERROR", e);
         }
     }
 
@@ -118,10 +175,12 @@ public class WaqtGuardModule extends ReactContextBaseJavaModule {
                 promise.reject("OVERLAY_REQUIRED", "Overlay permission is required first.");
                 return;
             }
+            WaqtPrefs prefs = new WaqtPrefs(ctx);
+            String fallback = WaqtStrings.prayerTimeTitle(prefs.getLang());
             Intent svc = new Intent(ctx, WaqtGuardService.class);
             svc.setAction(WaqtGuardService.ACTION_SCHEDULE_TEST_ADHAN);
             svc.putExtra(WaqtGuardService.EXTRA_DELAY_SECONDS, delaySeconds);
-            svc.putExtra(WaqtGuardService.EXTRA_PRAYER_LABEL, prayerLabel != null ? prayerLabel : "Dhuhr · Adhan");
+            svc.putExtra(WaqtGuardService.EXTRA_PRAYER_LABEL, prayerLabel != null && !prayerLabel.isEmpty() ? prayerLabel : fallback);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 ctx.startForegroundService(svc);
             } else {
@@ -191,6 +250,14 @@ public class WaqtGuardModule extends ReactContextBaseJavaModule {
         } catch (Exception e) {
             promise.reject("OPEN_BATTERY_ERROR", e);
         }
+    }
+
+    private boolean hasNotificationPermission(Context ctx) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return true;
+        }
+        return ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED;
     }
 
     private boolean isAccessibilityEnabled(Context ctx) {

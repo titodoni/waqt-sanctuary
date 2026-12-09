@@ -8,7 +8,6 @@ import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { SymbolView } from 'expo-symbols';
 import { useApp } from '@/context/AppContext';
-import { WebSimBanner } from '@/components/WebSimBanner';
 
 function NativeTabLayout() {
   const { t } = useApp();
@@ -69,13 +68,5 @@ function ClassicTabLayout() {
 }
 
 export default function TabLayout() {
-  const tabs = isLiquidGlassAvailable() ? <NativeTabLayout /> : <ClassicTabLayout />;
-  // Native keeps the tab navigator as the root; only the browser demo gets the simulation notice.
-  if (Platform.OS !== 'web') return tabs;
-  return (
-    <View style={{ flex: 1 }}>
-      <WebSimBanner />
-      <View style={{ flex: 1 }}>{tabs}</View>
-    </View>
-  );
+  return isLiquidGlassAvailable() ? <NativeTabLayout /> : <ClassicTabLayout />;
 }

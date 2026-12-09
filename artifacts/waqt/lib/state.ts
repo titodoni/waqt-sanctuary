@@ -58,3 +58,37 @@ export function upsertRecord(records: PrayerRecord[], r: PrayerRecord, now: numb
 export function overlapsRest(rest: RestInterval[], d0: number, d1: number, now: number) {
   return rest.some((r) => r.start < d1 && (r.end ?? now) > d0);
 }
+
+/** Merge persisted settings onto defaults, stripping retired demo keys. */
+export function mergePersistedSettings<T extends Record<string, unknown>>(
+  defaults: T,
+  raw: Record<string, unknown> | undefined,
+): T {
+  const merged = { ...defaults, ...(raw ?? {}) } as Record<string, unknown>;
+  delete merged.statsMode;
+  delete merged.fridayPreview;
+  return merged as T;
+}
+
+export interface NativeScheduleWindow {
+  key: string;
+  start: number;
+  end: number;
+}
+
+/**
+ * Pure mirror of WaqtPrefs.getActivePrayerLabel window matching.
+ * Returns null if windows are empty, schedule is stale (>24h), or no window contains `now`.
+ */
+export function selectActiveWindow(
+  windows: NativeScheduleWindow[],
+  syncedAt: number | null,
+  now: number,
+): NativeScheduleWindow | null {
+  if (!windows.length) return null;
+  if (syncedAt == null || now - syncedAt > 24 * 3600000) return null;
+  for (const w of windows) {
+    if (now >= w.start && now < w.end) return w;
+  }
+  return null;
+}

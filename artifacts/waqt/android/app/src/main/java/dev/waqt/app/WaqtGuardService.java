@@ -32,6 +32,9 @@ public class WaqtGuardService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        WaqtPrefs prefs = new WaqtPrefs(this);
+        String lang = prefs.getLang();
+
         Intent openIntent = new Intent(this, MainActivity.class);
         PendingIntent pending = PendingIntent.getActivity(
                 this,
@@ -41,8 +44,8 @@ public class WaqtGuardService extends Service {
         );
 
         Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("waqt. Guard Active")
-                .setContentText("Monitoring only selected app opens during prayer windows.")
+                .setContentTitle(WaqtStrings.notifTitle(lang))
+                .setContentText(WaqtStrings.notifBody(lang))
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setOngoing(true)
@@ -54,24 +57,24 @@ public class WaqtGuardService extends Service {
         if (intent != null && ACTION_SCHEDULE_TEST_ADHAN.equals(intent.getAction())) {
             int delaySeconds = Math.max(1, intent.getIntExtra(EXTRA_DELAY_SECONDS, 10));
             String label = intent.getStringExtra(EXTRA_PRAYER_LABEL);
-            final String prayerLabel = (label != null && !label.isEmpty()) ? label : "Dhuhr · Adhan";
+            final String prayerLabel = (label != null && !label.isEmpty()) ? label : WaqtStrings.prayerTimeTitle(lang);
 
             if (pendingTestAdhan != null) {
                 mainHandler.removeCallbacks(pendingTestAdhan);
             }
-            WaqtPrefs prefs = new WaqtPrefs(this);
             prefs.clearSnooze();
 
             Toast.makeText(
                     this,
-                    "Adhan in " + delaySeconds + "s — open Instagram or TikTok and scroll",
+                    WaqtStrings.testToast(lang, delaySeconds),
                     Toast.LENGTH_LONG
             ).show();
 
             pendingTestAdhan = () -> {
                 WaqtPrefs p = new WaqtPrefs(WaqtGuardService.this);
                 p.clearSnooze();
-                p.setDemoForceWindow(true);
+                // Auto-expires after 60 seconds so apps never stay stuck blocked after a test.
+                p.setDebugForceSeconds(60);
                 if (Settings.canDrawOverlays(WaqtGuardService.this)) {
                     WaqtOverlayManager.getInstance(WaqtGuardService.this)
                             .showIfNotShowing(prayerLabel, false);

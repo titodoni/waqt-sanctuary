@@ -53,6 +53,6 @@ export function usePrayerTimes() {
   };
 }
 
-export function isFridayFor(w: PrayerWindow | null, preview: boolean) {
-  return preview || w?.weekday === 'Friday';
+export function isFridayFor(w: PrayerWindow | null, override = false) {
+  return override || w?.weekday === 'Friday';
 }

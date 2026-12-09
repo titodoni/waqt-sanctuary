@@ -2,25 +2,30 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { JAKARTA, PrayerKey } from '@/lib/prayer';
 import { Lang, makeT, TFn } from '@/lib/i18n';
-import { dedupeRecords, normalizeRest, toggleRest, upsertRecord } from '@/lib/state';
+import { dedupeRecords, mergePersistedSettings, normalizeRest, toggleRest, upsertRecord } from '@/lib/state';
 
 export type Gender = 'brother' | 'sister' | 'skip';
 export type Theme = 'dark' | 'light';
 export type SnoozeReason = 'driving' | 'meeting' | 'scrolling';
 
-export interface LocationSetting { lat: number; lng: number; label: string; source: 'reference' | 'gps'; updatedAt: number | null }
+export interface LocationSetting { lat: number; lng: number; label: string; source: 'reference' | 'gps' | 'city'; updatedAt: number | null }
 
 export interface Settings {
   lang: Lang;
+  name: string;
   gender: Gender;
   theme: Theme;
   method: number;
   location: LocationSetting;
-  fridayPreview: boolean;
   restMode: boolean;
   blockedApps: string[];
-  statsMode: 'real' | 'sample';
+  onboarded: boolean;
   firstUseAt: number;
+}
+
+export interface DevToolsState {
+  enabled: boolean;
+  fridayOverride: boolean;
 }
 
 export interface PrayerRecord {
@@ -65,6 +70,7 @@ interface Persisted {
 }
 
 const KEY = 'waqt:state:v1';
+const DEV_KEY = 'waqt:devtools:v1';
 
 export const REFERENCE_LOCATION: LocationSetting = {
   lat: JAKARTA.lat, lng: JAKARTA.lng, label: 'Jakarta', source: 'reference', updatedAt: null,
@@ -73,9 +79,9 @@ export const REFERENCE_LOCATION: LocationSetting = {
 function defaults(): Persisted {
   return {
     settings: {
-      lang: 'en', gender: 'skip', theme: 'dark', method: 20, location: REFERENCE_LOCATION,
-      fridayPreview: false, restMode: false, blockedApps: ['Instagram', 'TikTok'],
-      statsMode: 'real', firstUseAt: Date.now(),
+      lang: 'en', name: '', gender: 'skip', theme: 'dark', method: 20, location: REFERENCE_LOCATION,
+      restMode: false, blockedApps: ['Instagram', 'TikTok'],
+      onboarded: false, firstUseAt: Date.now(),
     },
     records: [], snoozes: [], focus: null, focusLog: [], notes: [], rest: [],
   };
@@ -84,6 +90,8 @@ function defaults(): Persisted {
 interface Ctx extends Persisted {
   t: TFn;
   isRTL: boolean;
+  devTools: DevToolsState;
+  updateDevTools: (p: Partial<DevToolsState>) => void;
   updateSettings: (p: Partial<Settings>) => void;
   setRestMode: (on: boolean) => void;
   addRecord: (r: PrayerRecord) => boolean;
@@ -107,29 +115,51 @@ const uid = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).t
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<Persisted>(defaults);
+  const [devTools, setDevTools] = useState<DevToolsState>({ enabled: false, fridayOverride: false });
   const [loaded, setLoaded] = useState(false);
   const ref = useRef(state);
   ref.current = state;
 
   useEffect(() => {
-    AsyncStorage.getItem(KEY)
-      .then((raw) => {
-        if (!raw) return;
-        try {
-          const p = JSON.parse(raw) as Partial<Persisted>;
-          const d = defaults();
-          const records = dedupeRecords(p.records ?? []);
-          const rest = normalizeRest(p.rest ?? []);
-          setState({ ...d, ...p, records, rest, settings: { ...d.settings, ...(p.settings ?? {}) } });
-        } catch {}
+    Promise.all([
+      AsyncStorage.getItem(KEY).catch(() => null),
+      AsyncStorage.getItem(DEV_KEY).catch(() => null),
+    ])
+      .then(([raw, devRaw]) => {
+        if (raw) {
+          try {
+            const p = JSON.parse(raw) as Partial<Persisted>;
+            const d = defaults();
+            const records = dedupeRecords(p.records ?? []);
+            const rest = normalizeRest(p.rest ?? []);
+            const settings = mergePersistedSettings(
+              d.settings as unknown as Record<string, unknown>,
+              p.settings as unknown as Record<string, unknown> | undefined,
+            ) as unknown as Settings;
+            setState({ ...d, ...p, records, rest, settings });
+          } catch {}
+        }
+        if (devRaw) {
+          try {
+            const dp = JSON.parse(devRaw) as Partial<DevToolsState>;
+            setDevTools({ enabled: Boolean(dp.enabled), fridayOverride: Boolean(dp.fridayOverride) });
+          } catch {}
+        }
       })
-      .catch(() => {})
       .finally(() => setLoaded(true));
   }, []);
 
   useEffect(() => {
     if (loaded) AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {});
   }, [state, loaded]);
+
+  const updateDevTools = useCallback((p: Partial<DevToolsState>) => {
+    setDevTools((cur) => {
+      const next = { ...cur, ...p };
+      AsyncStorage.setItem(DEV_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  }, []);
 
   const updateSettings = useCallback((p: Partial<Settings>) => {
     setState((s) => ({ ...s, settings: { ...s.settings, ...p } }));
@@ -165,6 +195,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ...state,
       t: makeT(lang),
       isRTL: lang === 'ar',
+      devTools,
+      updateDevTools,
       updateSettings,
       setRestMode,
       addRecord,
@@ -179,9 +211,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       logFocus: (minutes, session) => setState((s) => (session != null && s.focusLog.some((f) => f.session === session) ? s : { ...s, focusLog: [...s.focusLog, { at: Date.now(), minutes: Math.round(minutes * 10) / 10, session }] })),
       addNote: (text, prayer) => setState((s) => ({ ...s, notes: [{ id: uid(), text, at: Date.now(), prayer }, ...s.notes] })),
       deleteNote: (id) => setState((s) => ({ ...s, notes: s.notes.filter((n) => n.id !== id) })),
-      clearAll: () => setState({ ...defaults(), settings: { ...defaults().settings, lang, theme: state.settings.theme } }),
+      clearAll: () => setState({
+        ...defaults(),
+        settings: { ...defaults().settings, lang, theme: state.settings.theme, onboarded: state.settings.onboarded },
+      }),
     };
-  }, [state, updateSettings, setRestMode, addRecord, hasRecord, saveRecord, getRecord]);
+  }, [state, devTools, updateDevTools, updateSettings, setRestMode, addRecord, hasRecord, saveRecord, getRecord]);
 
   if (!loaded) return null;
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

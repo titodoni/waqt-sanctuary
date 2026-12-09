@@ -10,9 +10,10 @@ import { hasNativeAndroidGuard, syncNativeGuard, WaqtGuard, type WaqtGuardPermis
 import { Lang, LANG_NAMES } from '@/lib/i18n';
 import { METHODS } from '@/lib/prayer';
 import { haptic } from '@/lib/haptics';
-import { APK_URL } from '@/lib/links';
 import { Btn, Card, Chip, F, Segmented, Sheet, SwitchRow, T, useWebInsets } from '@/components/ui';
 import { LocationNotice, MethodSheet } from '@/components/prayer';
+import { PlatformNotice } from '@/components/PlatformNotice';
+import { DevToolsSheet } from '@/components/DevTools';
 
 const APPS = ['Instagram', 'TikTok', 'YouTube', 'X', 'Reddit', 'Snapchat', 'Threads', 'Discord', 'Netflix'];
 
@@ -36,19 +37,23 @@ function Divider() {
 
 export default function YouScreen() {
   const c = useColors();
-  const { t, settings, updateSettings, setRestMode, notes, addNote, deleteNote, clearAll, exportJSON, isRTL } = useApp();
+  const { t, settings, devTools, updateDevTools, updateSettings, setRestMode, notes, addNote, deleteNote, clearAll, exportJSON, isRTL } = useApp();
   const { top, bottom } = useWebInsets();
   const loc = useLocationSync();
   const [methodOpen, setMethodOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
+  const [devOpen, setDevOpen] = useState(false);
+  const [devToast, setDevToast] = useState(false);
   const [draft, setDraft] = useState('');
   const [exportState, setExportState] = useState<'idle' | 'done' | 'error'>('idle');
   const nativeGuard = hasNativeAndroidGuard();
   const [perms, setPerms] = useState<WaqtGuardPermissions>({
+    notifications: false,
     overlay: false,
     accessibility: false,
     batteryIgnored: false,
-    demoForceWindow: false,
+    debugForceUntil: 0,
+    lastSyncedAt: 0,
   });
 
   const refreshPerms = useCallback(() => {
@@ -123,8 +128,19 @@ export default function YouScreen() {
     updateSettings({ blockedApps: has ? settings.blockedApps.filter((x) => x !== a) : [...settings.blockedApps, a] });
   };
 
+  const blockerReady = perms.overlay && perms.accessibility;
   const methodName = METHODS.find((m) => m.id === settings.method)?.name ?? `#${settings.method}`;
   const chev = isRTL ? 'chevron-left' : 'chevron-right';
+
+  const onVersionLongPress = () => {
+    haptic.soft();
+    if (!devTools.enabled) {
+      updateDevTools({ enabled: true });
+      setDevToast(true);
+      setTimeout(() => setDevToast(false), 2400);
+    }
+    setDevOpen(true);
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
@@ -132,89 +148,93 @@ export default function YouScreen() {
         <T variant="display" style={{ fontSize: 30 }}>{t('youTitle')}</T>
 
         <Section icon="shield-half-full" title={t('sectionShield')} testID="section-shield">
-          <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('blockedApps')}</T>
-          <View style={styles.wrap}>
-            {APPS.map((a) => <Chip key={a} label={a} active={settings.blockedApps.includes(a)} onPress={() => toggleApp(a)} testID={`app-${a}`} />)}
-          </View>
-          <T variant="small">{t('blockedNote')}</T>
           {nativeGuard ? (
-            <View style={{ gap: 10, padding: 12, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: c.primary, backgroundColor: c.background }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <T variant="label" color={c.primary}>Android App Blocker</T>
-                <T variant="small" color={perms.overlay && perms.accessibility ? c.sage : c.mutedForeground}>
-                  {perms.overlay && perms.accessibility ? 'Ready' : 'Setup needed'}
-                </T>
-              </View>
-              <T variant="small">
-                On-device only: waqt. checks only which blocked app opens during prayer time (never reads DMs or screen text). On Android 14+, open App Info → ⋮ → Allow restricted settings first.
-              </T>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                <Chip label="1. App Info (⋮)" active={false} onPress={() => { void WaqtGuard.openAppInfo(); }} />
-                <Chip label={`2. Overlay${perms.overlay ? ' ✓' : ''}`} active={perms.overlay} onPress={() => { void WaqtGuard.openOverlaySettings(); }} />
-                <Chip label={`3. Waqt Guard${perms.accessibility ? ' ✓' : ''}`} active={perms.accessibility} onPress={() => { void WaqtGuard.openAccessibilitySettings(); }} />
-                <Chip label={`4. Battery${perms.batteryIgnored ? ' ✓' : ''}`} active={perms.batteryIgnored} onPress={() => { void WaqtGuard.openBatterySettings(); }} />
-              </View>
-              <Btn
-                testID="test-real-ig"
-                label="Test on Real IG (Adhan in 10s)"
-                onPress={() => {
-                  WaqtGuard.scheduleTestAdhan(10, 'Dhuhr · Adhan')
-                    .then(() => {
-                      haptic.success();
-                      setPerms((p) => ({ ...p, demoForceWindow: true }));
-                    })
-                    .catch(() => {
-                      void WaqtGuard.openOverlaySettings();
-                    });
-                }}
-              />
-              <T variant="small">
-                Tap above, then immediately open real Instagram or TikTok and scroll. In 10s, waqt. will lock your screen over the live feed.
-              </T>
-              <SwitchRow
-                testID="force-window-switch"
-                title="Force Prayer Window Now"
-                note="Keep blocked apps paused until turned off"
-                value={perms.demoForceWindow}
-                onChange={(next) => {
-                  WaqtGuard.setDemoForceWindow(next)
-                    .then((res) => setPerms((p) => ({ ...p, demoForceWindow: res.enabled })))
-                    .catch(() => {});
-                }}
-              />
-            </View>
-          ) : (
-            <View style={{ gap: 10 }}>
-              {Platform.OS === 'web' ? (
-                <View testID="you-web-sim-notice" style={{ gap: 4, padding: 12, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, backgroundColor: c.background }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Feather name="globe" size={14} color={c.primary} />
-                    <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('webSimTitle')}</T>
-                  </View>
-                  <T variant="small" style={{ fontSize: 11.5 }}>{t('webSimBody')}</T>
-                </View>
-              ) : null}
-              <Btn
-                testID="you-download-apk"
-                kind="outline"
-                label={t('downloadApk')}
-                icon={<Feather name="download" size={15} color={c.foreground} />}
+            <>
+              <Pressable
+                testID="you-blocker-status"
                 onPress={() => {
                   haptic.tap();
-                  if (Platform.OS === 'web' && typeof window !== 'undefined') {
-                    window.open(APK_URL, '_blank', 'noopener,noreferrer');
-                  } else {
-                    void Linking.openURL(APK_URL);
-                  }
+                  router.push({ pathname: '/onboarding', params: { step: 'blocker' } });
                 }}
-              />
-            </View>
+                accessibilityRole="button"
+                style={[styles.statusBox, { borderColor: blockerReady ? c.border : c.primary, backgroundColor: c.background }]}
+              >
+                <View style={[styles.statusDot, { backgroundColor: blockerReady ? c.sage : c.primary }]} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <T style={{ fontFamily: F.medium }}>{blockerReady ? t('blockerReady') : t('blockerNeedsSetup')}</T>
+                  <T variant="small">{blockerReady ? t('blockerReadySub') : t('blockerNeedsSetupSub')}</T>
+                </View>
+                <T variant="small" color={c.primary} style={{ fontFamily: F.bold }}>
+                  {blockerReady ? t('blockerReview') : t('blockerFix')}
+                </T>
+              </Pressable>
+              <Divider />
+              <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('blockedApps')}</T>
+              <View style={styles.wrap}>
+                {APPS.map((a) => <Chip key={a} label={a} active={settings.blockedApps.includes(a)} onPress={() => toggleApp(a)} testID={`app-${a}`} />)}
+              </View>
+              <T variant="small">{t('blockedNote')}</T>
+            </>
+          ) : (
+            <PlatformNotice testID="you-platform-notice" />
           )}
           <Divider />
           <SwitchRow testID="rest-mode" title={t('restMode')} note={settings.gender === 'sister' ? t('restModeNote') : t('restSisterOnly')}
             value={settings.restMode} disabled={settings.gender !== 'sister'} onChange={setRestMode} />
+        </Section>
+
+        <Section icon="compass-outline" title={t('sectionSetup')} testID="section-setup">
+          <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('nameOptional')}</T>
+          <TextInput
+            testID="you-name-input"
+            value={settings.name}
+            onChangeText={(name) => updateSettings({ name })}
+            placeholder={t('namePlaceholder')}
+            placeholderTextColor={c.faint}
+            maxLength={40}
+            style={[styles.input, { color: c.foreground, borderColor: c.border, backgroundColor: c.background, fontFamily: isRTL ? F.arabic : F.body, textAlign: isRTL ? 'right' : 'left' }]}
+          />
           <Divider />
-          <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('journal')}</T>
+          <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('identity')}</T>
+          <Segmented testID="identity" value={settings.gender} onChange={setGender}
+            options={[{ key: 'brother', label: t('brother') }, { key: 'sister', label: t('sister') }, { key: 'skip', label: t('skip') }]} />
+          <T variant="small">{t('identityNote')}</T>
+          <Divider />
+          <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('location')}</T>
+          <T>{settings.location.source === 'reference' ? t('referenceLocation') : settings.location.source === 'gps' ? `${settings.location.label} · ${t('gpsTag')}` : settings.location.label}</T>
+          <View style={styles.wrap}>
+            <Chip label={loc.status === 'syncing' ? t('syncing') : t('syncGps')} active onPress={loc.sync} testID="you-gps-sync" />
+            {settings.location.source !== 'reference' ? <Chip label={t('useReference')} active={false} onPress={loc.useReference} testID="you-use-reference" /> : null}
+          </View>
+          <LocationNotice status={loc.status} canAskAgain={loc.canAskAgain} onRetry={loc.sync} onSettings={loc.openSettings} onReference={loc.useReference} onDismiss={loc.dismiss} />
+          <Divider />
+          <Pressable testID="you-method" onPress={() => { haptic.tap(); setMethodOpen(true); }} style={[styles.linkRow, { minHeight: 44 }]} accessibilityRole="button">
+            <View style={{ flex: 1 }}>
+              <T variant="small">{t('method')}</T>
+              <T style={{ writingDirection: 'ltr', textAlign: isRTL ? 'right' : 'left' }}>{methodName}</T>
+            </View>
+            <Feather name={chev} size={18} color={c.mutedForeground} />
+          </Pressable>
+          <Divider />
+          <Pressable
+            testID="you-open-onboarding"
+            onPress={() => {
+              haptic.tap();
+              router.push('/onboarding');
+            }}
+            style={[styles.linkRow, { minHeight: 44 }]}
+            accessibilityRole="button"
+          >
+            <Feather name="book-open" size={16} color={c.primary} />
+            <View style={{ flex: 1 }}>
+              <T>{t('openSetupGuide')}</T>
+              <T variant="small">{t('openSetupGuideSub')}</T>
+            </View>
+            <Feather name={chev} size={18} color={c.mutedForeground} />
+          </Pressable>
+        </Section>
+
+        <Section icon="notebook-outline" title={t('journal')} testID="section-muhasabah">
           <View style={styles.noteInputRow}>
             <TextInput
               testID="journal-input"
@@ -234,35 +254,11 @@ export default function YouScreen() {
                 <T>{n.text}</T>
                 <T variant="small">{new Date(n.at).toLocaleDateString(settings.lang === 'ar' ? 'ar' : settings.lang)}{n.prayer ? ` · ${t(n.prayer)}` : ''}</T>
               </View>
-              <Pressable testID={`note-delete-${n.id}`} hitSlop={10} accessibilityLabel={t('delete')} onPress={() => { haptic.tap(); deleteNote(n.id); }}>
+              <Pressable testID={`note-delete-${n.id}`} hitSlop={12} accessibilityLabel={t('delete')} onPress={() => { haptic.tap(); deleteNote(n.id); }} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
                 <Feather name="trash-2" size={16} color={c.mutedForeground} />
               </Pressable>
             </View>
           ))}
-        </Section>
-
-        <Section icon="compass-outline" title={t('sectionSetup')} testID="section-setup">
-          <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('identity')}</T>
-          <Segmented testID="identity" value={settings.gender} onChange={setGender}
-            options={[{ key: 'brother', label: t('brother') }, { key: 'sister', label: t('sister') }, { key: 'skip', label: t('skip') }]} />
-          <T variant="small">{t('identityNote')}</T>
-          <SwitchRow testID="friday-preview" title={t('fridayPreview')} note={t('fridayPreviewNote')} value={settings.fridayPreview} onChange={(v) => updateSettings({ fridayPreview: v })} />
-          <Divider />
-          <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('location')}</T>
-          <T>{settings.location.source === 'reference' ? t('referenceLocation') : `${settings.location.label} · ${t('gpsTag')}`}</T>
-          <View style={styles.wrap}>
-            <Chip label={loc.status === 'syncing' ? t('syncing') : t('syncGps')} active onPress={loc.sync} testID="you-gps-sync" />
-            {settings.location.source === 'gps' ? <Chip label={t('useReference')} active={false} onPress={loc.useReference} testID="you-use-reference" /> : null}
-          </View>
-          <LocationNotice status={loc.status} canAskAgain={loc.canAskAgain} onRetry={loc.sync} onSettings={loc.openSettings} onReference={loc.useReference} onDismiss={loc.dismiss} />
-          <Divider />
-          <Pressable testID="you-method" onPress={() => { haptic.tap(); setMethodOpen(true); }} style={styles.linkRow} accessibilityRole="button">
-            <View style={{ flex: 1 }}>
-              <T variant="small">{t('method')}</T>
-              <T style={{ writingDirection: 'ltr', textAlign: isRTL ? 'right' : 'left' }}>{methodName}</T>
-            </View>
-            <Feather name={chev} size={18} color={c.mutedForeground} />
-          </Pressable>
         </Section>
 
         <Section icon="tune-variant" title={t('sectionApp')} testID="section-app">
@@ -276,24 +272,16 @@ export default function YouScreen() {
           <Segmented testID="theme" value={settings.theme} onChange={(v) => updateSettings({ theme: v })}
             options={[{ key: 'dark', label: t('themeDark') }, { key: 'light', label: t('themeLight') }]} />
           <Divider />
-          <Pressable testID="you-demo" onPress={() => { haptic.tap(); router.push('/scroll'); }} style={styles.linkRow} accessibilityRole="button">
-            <MaterialCommunityIcons name="gesture-swipe-vertical" size={16} color={c.mutedForeground} />
-            <T style={{ flex: 1 }}>{t('openDemo')}</T>
-            <T variant="small">{t('demoPill')}</T>
-            <Feather name={chev} size={18} color={c.mutedForeground} />
-          </Pressable>
-          <Pressable testID="invite" onPress={invite} style={styles.linkRow} accessibilityRole="button">
+          <Pressable testID="invite" onPress={invite} style={[styles.linkRow, { minHeight: 44 }]} accessibilityRole="button">
             <Feather name="share" size={15} color={c.mutedForeground} />
             <View style={{ flex: 1 }}>
               <T>{t('invite')}</T>
               <T variant="small">{t('inviteNote')}</T>
             </View>
           </Pressable>
-          <Divider />
-          <View style={styles.linkRow}>
-            <Feather name="lock" size={14} color={c.sage} />
-            <T style={{ fontFamily: F.medium }}>{t('privacy')}</T>
-          </View>
+        </Section>
+
+        <Section icon="lock-outline" title={t('privacy')} testID="section-privacy">
           <T variant="small">{t('privacyNote')}</T>
           <Btn kind="outline" label={t('exportData')} onPress={doExport} testID="export-data" icon={<Feather name="download" size={16} color={c.foreground} />} />
           <T variant="small">{t('exportNote')}</T>
@@ -301,14 +289,35 @@ export default function YouScreen() {
           {exportState === 'error' ? (
             <View style={styles.linkRow} testID="export-error">
               <T variant="small" color={c.destructive} style={{ flex: 1 }}>{t('exportFail')}</T>
-              <Pressable onPress={doExport} hitSlop={8}><T variant="small" color={c.primary} style={{ fontFamily: F.bold }}>{t('retry')}</T></Pressable>
+              <Pressable onPress={doExport} hitSlop={12} style={{ minHeight: 44, justifyContent: 'center' }}><T variant="small" color={c.primary} style={{ fontFamily: F.bold }}>{t('retry')}</T></Pressable>
             </View>
           ) : null}
           <Btn kind="ghost" label={t('clearData')} onPress={() => setClearOpen(true)} testID="clear-data" />
         </Section>
+
+        <View style={styles.footer}>
+          {devToast ? <T variant="small" color={c.primary}>Developer tools on</T> : null}
+          <Pressable
+            testID="you-version"
+            delayLongPress={1500}
+            onLongPress={onVersionLongPress}
+            onPress={() => {
+              if (devTools.enabled) {
+                haptic.tap();
+                setDevOpen(true);
+              }
+            }}
+            style={{ paddingVertical: 10, paddingHorizontal: 16 }}
+          >
+            <T variant="small" style={{ textAlign: 'center', fontSize: 12 }}>
+              waqt. 1.0.0{devTools.enabled ? ' · dev' : ''}
+            </T>
+          </Pressable>
+        </View>
       </ScrollView>
 
       <MethodSheet visible={methodOpen} onClose={() => setMethodOpen(false)} />
+      <DevToolsSheet visible={devOpen} onClose={() => setDevOpen(false)} perms={perms} onRefreshPerms={refreshPerms} />
       <Sheet visible={clearOpen} onClose={() => setClearOpen(false)} testID="clear-sheet">
         <T variant="title">{t('resetQ')}</T>
         <T variant="small">{t('resetBody')}</T>
@@ -323,7 +332,10 @@ const styles = StyleSheet.create({
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  statusBox: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, borderWidth: 1, minHeight: 56 },
+  statusDot: { width: 10, height: 10, borderRadius: 5 },
   noteInputRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   input: { flex: 1, minHeight: 46, borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, fontSize: 15 },
   note: { flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10 },
+  footer: { alignItems: 'center', gap: 4, paddingTop: 4 },
 });

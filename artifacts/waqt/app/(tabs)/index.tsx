@@ -1,37 +1,53 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import * as Linking from 'expo-linking';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { PrayerRecord, useApp } from '@/context/AppContext';
 import { useColors } from '@/hooks/useColors';
 import { isFridayFor, usePrayerTimes } from '@/hooks/usePrayerTimes';
 import { useLocationSync } from '@/hooks/useLocationSync';
-import { APK_URL } from '@/lib/links';
 import { hasNativeAndroidGuard, syncNativeGuard, WaqtGuard } from '@/lib/nativeGuard';
 import { clockTime, formatCountdown, kmToMakkah, localDate, METHOD_SHORT, METHODS, PrayerWindow } from '@/lib/prayer';
 import { haptic } from '@/lib/haptics';
 import { Btn, Card, dirProps, F, FadeIn, Skeleton, T, useWebInsets } from '@/components/ui';
-import { AmbientGlow, LocationNotice, MethodSheet, MosqueSheet, PrayerDetailSheet, PrayerTiles, QiblaSheet, SunArc, useSky } from '@/components/prayer';
+import { AmbientGlow, LocationNotice, MosqueSheet, PrayerDetailSheet, PrayerTiles, QiblaSheet, SunArc, useSky } from '@/components/prayer';
+import { PlatformNotice } from '@/components/PlatformNotice';
 
 export default function NowScreen() {
   const c = useColors();
-  const { t, settings, records, snoozes, focus, clearSnooze, saveRecord, isRTL } = useApp();
+  const { t, settings, devTools, records, snoozes, focus, clearSnooze, saveRecord, isRTL } = useApp();
   const { top, bottom } = useWebInsets();
   const { now, schedule, today, loading, error, isCached, refetch, fetching } = usePrayerTimes();
   const loc = useLocationSync();
   const [mosqueOpen, setMosqueOpen] = useState(false);
-
-  useEffect(() => {
-    syncNativeGuard(settings, today);
-  }, [settings, today]);
-  const [methodOpen, setMethodOpen] = useState(false);
   const [qiblaOpen, setQiblaOpen] = useState(false);
   const [detail, setDetail] = useState<PrayerWindow | null>(null);
+  const nativeGuard = hasNativeAndroidGuard();
+  const [guardReady, setGuardReady] = useState(true);
+
+  const checkGuard = useCallback(() => {
+    if (!nativeGuard) return;
+    WaqtGuard.getPermissions()
+      .then((p) => setGuardReady(p.overlay && p.accessibility))
+      .catch(() => {});
+  }, [nativeGuard]);
+
+  useEffect(() => {
+    checkGuard();
+    if (!nativeGuard) return;
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') checkGuard();
+    });
+    return () => sub.remove();
+  }, [nativeGuard, checkGuard]);
+
+  useEffect(() => {
+    syncNativeGuard(settings, schedule);
+  }, [settings, schedule]);
 
   const recMap = useMemo(() => new Map<string, PrayerRecord>(records.map((r) => [r.id, r])), [records]);
   const target = schedule?.active ?? schedule?.upcoming ?? null;
-  const friday = isFridayFor(target, settings.fridayPreview);
+  const friday = isFridayFor(target, devTools.fridayOverride);
   const jumuah = friday && settings.gender === 'brother';
   const liveSnooze = snoozes.find((s) => s.until > now && target && s.prayer === target.prayer && s.dayKey === target.dayKey) ?? null;
   const pName = (p: string) => (p === 'dhuhr' && jumuah ? t('jumuah') : t(p as 'fajr'));
@@ -63,10 +79,10 @@ export default function NowScreen() {
     ? `${isRTL && today.hijriAr ? today.hijriAr : today.hijri} · ${localDate(today.times.dhuhr, settings.lang)}`
     : ' ';
 
-  const enter = () => router.push({ pathname: '/takeover', params: { mode: 'prep' } });
+  const enter = () => router.push('/takeover');
   const logLate = (w: PrayerWindow) => {
     const at = Date.now();
-    if (at < w.end) return; // never log a still-open or future prayer as late
+    if (at < w.end) return;
     saveRecord({ id: `${w.dayKey}:${w.prayer}`, dayKey: w.dayKey, prayer: w.prayer, completedAt: at, onTime: false, congregation: null, place: null, points: 0 });
     haptic.success();
     setDetail(null);
@@ -83,11 +99,22 @@ export default function NowScreen() {
             </View>
             <Pressable testID="location-pill" onPress={loc.sync} accessibilityRole="button" accessibilityLabel={t('syncGps')} style={[styles.pill, { borderColor: c.border, backgroundColor: c.card }]}>
               <Feather name={settings.location.source === 'gps' ? 'navigation' : 'map-pin'} size={12} color={c.primary} />
-              <T variant="small" color={c.foreground} numberOfLines={1} style={{ maxWidth: 180, fontSize: 11.5 }}>
-                {loc.status === 'syncing' ? t('syncing') : settings.location.source === 'reference' ? t('referencePill') : `${settings.location.label} · ${t('gpsTag')}`}
+              <T variant="small" color={c.foreground} numberOfLines={1} style={{ maxWidth: 180, fontSize: 12 }}>
+                {loc.status === 'syncing'
+                  ? t('syncing')
+                  : settings.location.source === 'reference'
+                    ? t('referencePill')
+                    : settings.location.source === 'gps'
+                      ? `${settings.location.label} · ${t('gpsTag')}`
+                      : settings.location.label}
               </T>
             </Pressable>
           </View>
+          {settings.name.trim() ? (
+            <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>
+              {t('greetingNamed', { name: settings.name.trim() })}
+            </T>
+          ) : null}
           <T variant="small">{dateLine}</T>
         </FadeIn>
 
@@ -110,19 +137,19 @@ export default function NowScreen() {
             <Card style={{ gap: 10, paddingTop: 12, paddingHorizontal: 14, paddingBottom: 14 }} testID="arc-card">
               <View style={styles.statusRow}>
                 <View style={[styles.badge, { borderColor: c.border }]}>
-                  <T variant="small" color={c.foreground} style={{ fontSize: 11, fontFamily: F.medium, writingDirection: 'ltr' }}>{authority} · {place}</T>
+                  <T variant="small" color={c.foreground} style={{ fontSize: 12, fontFamily: F.medium, writingDirection: 'ltr' }}>{authority} · {place}</T>
                 </View>
                 <View style={{ flex: 1 }} />
                 {isCached ? (
-                  <Pressable testID="times-refresh" onPress={refetch} hitSlop={10} style={styles.statusRow} accessibilityLabel={t('retry')}>
+                  <Pressable testID="times-refresh" onPress={refetch} hitSlop={12} style={styles.statusRow} accessibilityLabel={t('retry')}>
                     <View style={[styles.dot, { backgroundColor: c.destructive }]} />
-                    <T variant="small" style={{ fontSize: 11 }}>{t('cachedTimes')}</T>
+                    <T variant="small" style={{ fontSize: 12 }}>{t('cachedTimes')}</T>
                     <Feather name="refresh-cw" size={12} color={fetching ? c.faint : c.primary} />
                   </Pressable>
                 ) : (
                   <View style={styles.statusRow}>
                     <View style={[styles.dot, { backgroundColor: c.sage }]} />
-                    <T variant="small" style={{ fontSize: 11 }} color={c.foreground}>{t('prayedToday', { n: prayedCount })}</T>
+                    <T variant="small" style={{ fontSize: 12 }} color={c.foreground}>{t('prayedToday', { n: prayedCount })}</T>
                   </View>
                 )}
               </View>
@@ -131,7 +158,7 @@ export default function NowScreen() {
                 <T variant="number" style={{ textAlign: 'center', fontSize: 42, lineHeight: 48 }}>{countdown}</T>
               </SunArc>
               <PrayerTiles schedule={schedule} records={recMap} snoozedPrayer={liveSnooze?.prayer ?? null} jumuah={jumuah} onSelect={setDetail} />
-              {isCached ? <T variant="small" style={{ textAlign: 'center', fontSize: 11 }}>{t('prayedToday', { n: prayedCount })}</T> : null}
+              {isCached ? <T variant="small" style={{ textAlign: 'center', fontSize: 12 }}>{t('prayedToday', { n: prayedCount })}</T> : null}
             </Card>
           </FadeIn>
         ) : null}
@@ -162,7 +189,7 @@ export default function NowScreen() {
                 t: clockTime(liveSnooze.until),
               })}
             </T>
-            <Pressable testID="snooze-clear" onPress={() => clearSnooze(liveSnooze.id)} hitSlop={8}>
+            <Pressable testID="snooze-clear" onPress={() => clearSnooze(liveSnooze.id)} hitSlop={14} style={{ minHeight: 44, justifyContent: 'center' }}>
               <T variant="small" color={c.primary} style={{ fontFamily: F.bold }}>{t('clear')}</T>
             </Pressable>
           </View>
@@ -195,74 +222,29 @@ export default function NowScreen() {
           </View>
         ) : null}
 
-        <FadeIn delay={240}>
-          <Pressable onPress={() => { haptic.tap(); router.push('/scroll'); }} testID="try-ig" accessibilityRole="button"
-            style={({ pressed }) => [styles.demoRow, { borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}>
-            <MaterialCommunityIcons name="gesture-swipe-vertical" size={16} color={c.mutedForeground} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('tryIG')}</T>
-              <T variant="small" style={{ fontSize: 11 }}>{t('tryIGSub')}</T>
-            </View>
-            <View style={[styles.demoPill, { backgroundColor: c.secondary }]}>
-              <T variant="small" style={{ fontSize: 10.5, fontFamily: F.medium }}>{t('demoPill')}</T>
-            </View>
-          </Pressable>
-        </FadeIn>
+        {nativeGuard && !guardReady ? (
+          <FadeIn delay={220}>
+            <Card
+              testID="now-setup-blocker"
+              onPress={() => {
+                haptic.tap();
+                router.push({ pathname: '/onboarding', params: { step: 'blocker' } });
+              }}
+              style={[styles.rowCard, { borderColor: c.primary }]}
+            >
+              <Feather name="shield" size={18} color={c.primary} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('setupBlockerTitle')}</T>
+                <T variant="small">{t('setupBlockerSub')}</T>
+              </View>
+              <Feather name={isRTL ? 'chevron-left' : 'chevron-right'} size={18} color={c.primary} />
+            </Card>
+          </FadeIn>
+        ) : null}
 
-        <FadeIn delay={280} style={styles.twoUp}>
-          <Card onPress={() => setMethodOpen(true)} testID="method-card" style={{ flex: 1, gap: 4, padding: 14 }}>
-            <T variant="small">{t('methodHint')}</T>
-            <T variant="small" color={c.foreground} numberOfLines={2} style={{ fontFamily: F.medium, writingDirection: 'ltr' }}>{METHODS.find((m) => m.id === settings.method)?.name ?? authority}</T>
-          </Card>
-          <Card onPress={loc.sync} testID="gps-sync" style={{ flex: 1, gap: 4, padding: 14 }}>
-            <T variant="small">{t('location')}</T>
-            <View style={styles.statusRow}>
-              <Feather name="crosshair" size={13} color={c.primary} />
-              <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{loc.status === 'syncing' ? t('syncing') : t('syncGps')}</T>
-            </View>
-          </Card>
-        </FadeIn>
-        {today?.timezone ? <T variant="small" style={{ textAlign: 'center', fontSize: 11 }}>{isCached ? t('cachedTimes') : t('liveTimes')} · {today.timezone}</T> : null}
-        {hasNativeAndroidGuard() ? (
-          <Pressable
-            testID="now-real-ig-test"
-            onPress={() => {
-              haptic.tap();
-              WaqtGuard.getPermissions()
-                .then((p) => {
-                  if (p.overlay && p.accessibility) {
-                    return WaqtGuard.scheduleTestAdhan(10, 'Dhuhr · Adhan').then(() => haptic.success());
-                  }
-                  router.push('/(tabs)/you');
-                })
-                .catch(() => router.push('/(tabs)/you'));
-            }}
-            accessibilityRole="button"
-            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 6 }}
-          >
-            <Feather name="shield" size={13} color={c.primary} />
-            <T variant="small" color={c.primary} style={{ fontFamily: F.medium }}>
-              Android Guard · Test on Real IG (10s)
-            </T>
-          </Pressable>
-        ) : (
-          <Pressable
-            testID="now-download-apk"
-            onPress={() => {
-              haptic.tap();
-              if (Platform.OS === 'web' && typeof window !== 'undefined') {
-                window.open(APK_URL, '_blank', 'noopener,noreferrer');
-              } else {
-                void Linking.openURL(APK_URL);
-              }
-            }}
-            accessibilityRole="link"
-            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 4, opacity: 0.8 }}
-          >
-            <Feather name="download" size={12} color={c.mutedForeground} />
-            <T variant="small">{t('downloadApk')}</T>
-          </Pressable>
-        )}
+        {!nativeGuard ? <PlatformNotice testID="now-platform-notice" /> : null}
+
+        {today?.timezone ? <T variant="small" style={{ textAlign: 'center', fontSize: 12 }}>{isCached ? t('cachedTimes') : t('liveTimes')} · {today.timezone}</T> : null}
       </ScrollView>
       <MosqueSheet
         visible={mosqueOpen}
@@ -270,7 +252,6 @@ export default function NowScreen() {
         onSyncLocation={loc.sync}
         syncingLocation={loc.status === 'syncing'}
       />
-      <MethodSheet visible={methodOpen} onClose={() => setMethodOpen(false)} />
       <QiblaSheet visible={qiblaOpen} onClose={() => setQiblaOpen(false)} />
       <PrayerDetailSheet window={detail} record={detail ? recMap.get(`${detail.dayKey}:${detail.prayer}`) : undefined} now={now} jumuah={jumuah}
         onClose={() => setDetail(null)} onEnter={() => { setDetail(null); enter(); }} onLogLate={logLate} />
@@ -281,13 +262,11 @@ export default function NowScreen() {
 const styles = StyleSheet.create({
   header: { gap: 4 },
   headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11, paddingVertical: 7, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11, paddingVertical: 8, minHeight: 36, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   badge: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   dot: { width: 6, height: 6, borderRadius: 3 },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth },
   rowCard: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   twoUp: { flexDirection: 'row', gap: 10 },
-  demoRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, borderStyle: 'dashed' },
-  demoPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
 });

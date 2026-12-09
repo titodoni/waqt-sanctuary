@@ -14,7 +14,7 @@ Calm, private, anti-riyaa prayer-on-time companion: Expo / React Native app (`ar
 
 ## Where Things Live
 
-- `artifacts/waqt/app/` — Expo Router screens (`(tabs)/{index,stats,you}.tsx`, `takeover.tsx`, `focus.tsx`, `scroll.tsx`, `+not-found.tsx`)
+- `artifacts/waqt/app/` — Expo Router screens (`(tabs)/{index,stats,you}.tsx`, `onboarding.tsx`, `takeover.tsx`, `focus.tsx`, `+not-found.tsx`)
 - `artifacts/waqt/lib/` — prayer window calculations (`prayer.ts`), pure state helpers (`state.ts`), stats (`stats.ts`), 4-language i18n (`i18n.ts`), native guard bridge (`nativeGuard.ts`), release APK URL (`links.ts`)
 - `artifacts/waqt/android/app/src/main/java/dev/waqt/app/` — native Android blocker (`WaqtAccessibilityService`, `WaqtOverlayManager`, `WaqtGuardService`, `WaqtGuardModule`, `WaqtGuardPackage`, `WaqtPrefs`)
 - `artifacts/waqt/server/serve.js` — zero-dependency Node static server for Expo Go + web demo

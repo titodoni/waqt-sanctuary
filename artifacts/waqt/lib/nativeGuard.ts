@@ -1,12 +1,14 @@
 import { NativeModules, Platform } from 'react-native';
 import type { Settings } from '@/context/AppContext';
-import { PRAYERS, type DayTimes } from '@/lib/prayer';
+import type { Schedule } from '@/lib/prayer';
 
 export interface WaqtGuardPermissions {
+  notifications: boolean;
   overlay: boolean;
   accessibility: boolean;
   batteryIgnored: boolean;
-  demoForceWindow: boolean;
+  debugForceUntil: number;
+  lastSyncedAt: number;
 }
 
 interface WaqtGuardNative {
@@ -18,7 +20,8 @@ interface WaqtGuardNative {
     lang: string,
   ): Promise<void>;
   getPermissions(): Promise<WaqtGuardPermissions>;
-  setDemoForceWindow(enabled: boolean): Promise<{ enabled: boolean }>;
+  setDebugForce(minutes: number): Promise<{ until: number }>;
+  requestNotificationPermission(): Promise<{ granted: boolean }>;
   scheduleTestAdhan(delaySeconds: number, prayerLabel: string): Promise<{ scheduled: boolean; delaySeconds: number }>;
   openAppInfo(): Promise<void>;
   openOverlaySettings(): Promise<void>;
@@ -35,10 +38,20 @@ export function hasNativeAndroidGuard(): boolean {
 export const WaqtGuard: WaqtGuardNative = nativeModule ?? {
   async syncState() {},
   async getPermissions() {
-    return { overlay: false, accessibility: false, batteryIgnored: false, demoForceWindow: false };
+    return {
+      notifications: false,
+      overlay: false,
+      accessibility: false,
+      batteryIgnored: false,
+      debugForceUntil: 0,
+      lastSyncedAt: 0,
+    };
   },
-  async setDemoForceWindow(enabled: boolean) {
-    return { enabled };
+  async setDebugForce(_minutes: number) {
+    return { until: 0 };
+  },
+  async requestNotificationPermission() {
+    return { granted: false };
   },
   async scheduleTestAdhan(_delaySeconds: number, _prayerLabel: string) {
     return { scheduled: false, delaySeconds: 0 };
@@ -49,10 +62,16 @@ export const WaqtGuard: WaqtGuardNative = nativeModule ?? {
   async openBatterySettings() {},
 };
 
-export function syncNativeGuard(settings: Settings, today?: DayTimes): void {
+export function syncNativeGuard(settings: Settings, schedule?: Schedule | null): void {
   if (!hasNativeAndroidGuard()) return;
-  const scheduleJson = today
-    ? JSON.stringify(PRAYERS.map((key) => ({ key, time: today.display[key] })))
+  const scheduleJson = schedule?.windows?.length
+    ? JSON.stringify(
+        schedule.windows.map((w) => ({
+          key: w.prayer,
+          start: w.start,
+          end: w.end,
+        })),
+      )
     : '';
   WaqtGuard.syncState(
     settings.restMode,

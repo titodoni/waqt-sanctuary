@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { SnoozeReason, uid, useApp } from '@/context/AppContext';
 import { useColors } from '@/hooks/useColors';
 import { isFridayFor, usePrayerTimes } from '@/hooks/usePrayerTimes';
@@ -22,15 +22,13 @@ function goHome() {
 
 export default function TakeoverScreen() {
   const c = useColors();
-  const { mode } = useLocalSearchParams<{ mode?: string }>();
-  const isAdhan = mode === 'adhan';
-  const { t, settings, startFocus, addSnooze } = useApp();
+  const { t, settings, devTools, startFocus, addSnooze } = useApp();
   const { top, bottom } = useWebInsets();
   const { now, schedule, loading } = usePrayerTimes();
 
   const active = schedule?.active ?? null;
   const target = active ?? schedule?.upcoming ?? null;
-  const jumuah = !!target && target.prayer === 'dhuhr' && isFridayFor(target, settings.fridayPreview) && settings.gender === 'brother';
+  const jumuah = !!target && target.prayer === 'dhuhr' && isFridayFor(target, devTools.fridayOverride) && settings.gender === 'brother';
   const options = jumuah ? JUMUAH : REGULAR;
   const [duration, setDuration] = useState<number>(jumuah ? 30 : 10);
   useEffect(() => { setDuration(jumuah ? 30 : 10); }, [jumuah]);
@@ -114,8 +112,8 @@ export default function TakeoverScreen() {
       <AmbientGlow tint={sky} height={top + 360} />
       <ScrollView contentContainerStyle={{ paddingTop: top + 12, paddingBottom: bottom + 24, paddingHorizontal: 20, gap: 16 }} showsVerticalScrollIndicator={false}>
         <View style={styles.topRow}>
-          <View style={[styles.badge, { borderColor: isAdhan ? c.primary : c.border }]}>
-            <T variant="small" color={isAdhan ? c.primary : c.mutedForeground} style={{ fontSize: 11, fontFamily: F.medium }}>{isAdhan ? t('adhanBadge') : t('prepBadge')}</T>
+          <View style={[styles.badge, { borderColor: c.border }]}>
+            <T variant="small" color={c.mutedForeground} style={{ fontSize: 11, fontFamily: F.medium }}>{t('prepBadge')}</T>
           </View>
           <Pressable testID="takeover-close" onPress={goHome} hitSlop={12} accessibilityRole="button">
             <T variant="small" color={c.mutedForeground}>{t('notNow')}</T>

@@ -301,13 +301,12 @@ export function MosqueSheet({
   );
 }
 
-/** Live compass. Manual slider only appears after the user opts into simulation on sensorless devices. */
+/** Live compass with disclosed manual bearing slider on sensorless devices. */
 export function QiblaCompass({ size = 240, active = true }: { size?: number; active?: boolean }) {
   const c = useColors();
   const { t, settings } = useApp();
   const bearing = qiblaBearing(settings.location.lat, settings.location.lng);
   const { source, heading, setManual } = useHeading(active);
-  const [simulate, setSimulate] = useState(false);
   const rot = useRef(new Animated.Value(0)).current;
   const last = useRef(0);
   useEffect(() => {
@@ -317,9 +316,8 @@ export function QiblaCompass({ size = 240, active = true }: { size?: number; act
     last.current = target;
     Animated.timing(rot, { toValue: target, duration: 160, useNativeDriver: ND }).start();
   }, [heading, rot]);
-  const live = source === 'sensor' || simulate;
   const diff = Math.abs((((bearing - heading) % 360) + 540) % 360 - 180);
-  const aligned = live && diff < 5;
+  const aligned = diff < 5;
   const alignedRef = useRef(false);
   useEffect(() => {
     if (aligned && !alignedRef.current) haptic.success();
@@ -345,23 +343,16 @@ export function QiblaCompass({ size = 240, active = true }: { size?: number; act
         </Animated.View>
       </View>
       <T variant="title" style={{ textAlign: 'center' }}>{t('qiblaBearing', { d: Math.round(bearing) })}</T>
-      {live ? (
-        <>
-          <T variant="small" style={{ textAlign: 'center' }}>{t('heading', { d: Math.round(heading) })} · {source === 'sensor' ? t('sensorSource') : t('manualSource')}</T>
-          <T variant="small" color={aligned ? c.sage : c.mutedForeground} style={{ textAlign: 'center', fontFamily: F.medium }}>{aligned ? t('aligned') : t('turnToward')}</T>
-        </>
-      ) : null}
+      <T variant="small" style={{ textAlign: 'center' }}>{t('heading', { d: Math.round(heading) })} · {source === 'sensor' ? t('sensorSource') : t('manualSource')}</T>
+      <T variant="small" color={aligned ? c.sage : c.mutedForeground} style={{ textAlign: 'center', fontFamily: F.medium }}>{aligned ? t('aligned') : t('turnToward')}</T>
       {source === 'manual' ? (
         <View style={{ alignSelf: 'stretch', gap: 6 }}>
           <T variant="small">{t('sensorUnavailable')}</T>
-          <SwitchRow testID="simulate-toggle" title={t('simulateNoSensor')} note={t('simulateNote')} value={simulate} onChange={setSimulate} />
-          {simulate ? (
-            <Slider testID="heading-slider" minimumValue={0} maximumValue={359} step={1} value={heading} onValueChange={setManual}
-              minimumTrackTintColor={c.primary} maximumTrackTintColor={c.border} thumbTintColor={c.primary} />
-          ) : null}
+          <Slider testID="heading-slider" minimumValue={0} maximumValue={359} step={1} value={heading} onValueChange={setManual}
+            minimumTrackTintColor={c.primary} maximumTrackTintColor={c.border} thumbTintColor={c.primary} />
         </View>
       ) : null}
-      <T variant="small" style={{ textAlign: 'center', fontSize: 11 }}>{t('compassDisclaimer')}</T>
+      <T variant="small" style={{ textAlign: 'center', fontSize: 12 }}>{t('compassDisclaimer')}</T>
     </View>
   );
 }

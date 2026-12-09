@@ -5,7 +5,6 @@ import android.content.SharedPreferences;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.util.Calendar;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -15,13 +14,16 @@ public final class WaqtPrefs {
     private static final String KEY_REST_MODE = "rest_mode";
     private static final String KEY_BLOCKED_PACKAGES = "blocked_packages";
     private static final String KEY_SCHEDULE_JSON = "schedule_json";
+    private static final String KEY_LAST_SYNCED_AT = "last_synced_at_ms";
     private static final String KEY_THEME = "theme";
     private static final String KEY_LANG = "lang";
-    private static final String KEY_DEMO_FORCE = "demo_force_window";
+    private static final String KEY_DEBUG_FORCE_UNTIL = "debug_force_until_ms";
     private static final String KEY_SNOOZE_UNTIL = "snooze_until_ms";
     private static final String KEY_KHUSHU_UNTIL = "khushu_until_ms";
     private static final String KEY_SNOOZE_DELTA = "snooze_count_delta";
     private static final String KEY_RECLAIMED_DELTA = "reclaimed_minutes_delta";
+
+    private static final long STALE_SCHEDULE_MS = 24L * 60L * 60L * 1000L;
 
     private final SharedPreferences prefs;
 
@@ -53,25 +55,48 @@ public final class WaqtPrefs {
                 packages.add("com.netflix.mediaclient");
             }
         }
-        prefs.edit()
+        SharedPreferences.Editor ed = prefs.edit()
                 .putBoolean(KEY_REST_MODE, restMode)
                 .putStringSet(KEY_BLOCKED_PACKAGES, packages)
-                .putString(KEY_SCHEDULE_JSON, scheduleJson)
                 .putString(KEY_THEME, theme)
-                .putString(KEY_LANG, lang)
-                .apply();
+                .putString(KEY_LANG, WaqtStrings.normLang(lang));
+        if (scheduleJson != null && !scheduleJson.isEmpty()) {
+            ed.putString(KEY_SCHEDULE_JSON, scheduleJson);
+            ed.putLong(KEY_LAST_SYNCED_AT, System.currentTimeMillis());
+        }
+        ed.apply();
     }
 
     public boolean isRestMode() {
         return prefs.getBoolean(KEY_REST_MODE, false);
     }
 
-    public boolean isDemoForceWindow() {
-        return prefs.getBoolean(KEY_DEMO_FORCE, false);
+    public String getLang() {
+        return WaqtStrings.normLang(prefs.getString(KEY_LANG, "en"));
     }
 
-    public void setDemoForceWindow(boolean enabled) {
-        prefs.edit().putBoolean(KEY_DEMO_FORCE, enabled).apply();
+    public long getLastSyncedAtMs() {
+        return prefs.getLong(KEY_LAST_SYNCED_AT, 0L);
+    }
+
+    public long getDebugForceUntilMs() {
+        return prefs.getLong(KEY_DEBUG_FORCE_UNTIL, 0L);
+    }
+
+    public boolean isDebugForceActive() {
+        return System.currentTimeMillis() < getDebugForceUntilMs();
+    }
+
+    public long setDebugForceMinutes(int minutes) {
+        long until = minutes <= 0 ? 0L : System.currentTimeMillis() + minutes * 60_000L;
+        prefs.edit().putLong(KEY_DEBUG_FORCE_UNTIL, until).apply();
+        return until;
+    }
+
+    public long setDebugForceSeconds(int seconds) {
+        long until = seconds <= 0 ? 0L : System.currentTimeMillis() + seconds * 1000L;
+        prefs.edit().putLong(KEY_DEBUG_FORCE_UNTIL, until).apply();
+        return until;
     }
 
     public boolean isDarkTheme() {
@@ -120,6 +145,7 @@ public final class WaqtPrefs {
         int reclaimed = prefs.getInt(KEY_RECLAIMED_DELTA, 0) + minsCompleted;
         prefs.edit()
                 .putLong(KEY_KHUSHU_UNTIL, 0L)
+                .putLong(KEY_DEBUG_FORCE_UNTIL, 0L)
                 .putInt(KEY_RECLAIMED_DELTA, reclaimed)
                 .apply();
     }
@@ -137,33 +163,28 @@ public final class WaqtPrefs {
     }
 
     public String getActivePrayerLabel() {
-        if (isDemoForceWindow()) {
-            return "Prayer Window (Demo)";
+        String lang = getLang();
+        if (isDebugForceActive()) {
+            return WaqtStrings.prayerTimeTitle(lang);
         }
         String raw = prefs.getString(KEY_SCHEDULE_JSON, "");
-        if (raw == null || raw.isEmpty()) {
-            return "Prayer Time";
+        long syncedAt = getLastSyncedAtMs();
+        long now = System.currentTimeMillis();
+        if (raw == null || raw.isEmpty() || syncedAt <= 0L || (now - syncedAt) > STALE_SCHEDULE_MS) {
+            return null;
         }
         try {
-            Calendar cal = Calendar.getInstance();
-            int nowMins = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
             JSONArray arr = new JSONArray(raw);
-            String active = null;
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject item = arr.getJSONObject(i);
-                String key = item.optString("key", "prayer");
-                String hhmm = item.optString("time", "00:00");
-                String[] parts = hhmm.split(":");
-                if (parts.length == 2) {
-                    int pMins = Integer.parseInt(parts[0]) * 60 + Integer.parseInt(parts[1]);
-                    // Active blocking window: first 35 minutes of each prayer window
-                    if (nowMins >= pMins && nowMins <= pMins + 35) {
-                        active = capitalize(key);
-                        break;
-                    }
+                String key = item.optString("key", "");
+                long start = item.optLong("start", 0L);
+                long end = item.optLong("end", 0L);
+                if (start > 0L && end > start && now >= start && now < end) {
+                    return WaqtStrings.prayerName(lang, key);
                 }
             }
-            return active;
+            return null;
         } catch (Exception e) {
             return null;
         }
@@ -180,11 +201,6 @@ public final class WaqtPrefs {
         if (now < getSnoozeUntilMs()) {
             return false;
         }
-        return isDemoForceWindow() || getActivePrayerLabel() != null;
-    }
-
-    private static String capitalize(String s) {
-        if (s == null || s.isEmpty()) return "Prayer";
-        return Character.toUpperCase(s.charAt(0)) + s.substring(1);
+        return isDebugForceActive() || getActivePrayerLabel() != null;
     }
 }
