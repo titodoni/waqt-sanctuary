@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dedupeFocusLog, dedupeRecords, mergePersistedSettings, normalizeRest, overlapsRest, selectActiveWindow, toggleRest, upsertRecord } from '../lib/state.ts';
+import { dedupeFocusLog, dedupeRecords, filterPendingNativeWindows, mergePersistedSettings, normalizeRest, overlapsRest, selectActiveWindow, toggleRest, upsertRecord } from '../lib/state.ts';
 import { buildOverpassQuery, parseOverpassMosques } from '../lib/overpass.ts';
 import { inferMethodForCoords } from '../lib/cities.ts';
 
@@ -119,4 +119,18 @@ test('inferMethodForCoords picks regional calculation authorities', () => {
   assert.equal(inferMethodForCoords(21.4225, 39.8262), 4);   // Makkah -> Umm al-Qura
   assert.equal(inferMethodForCoords(40.7128, -74.006), 2);   // New York -> ISNA
   assert.equal(inferMethodForCoords(51.5072, -0.1276), 3);   // London -> MWL
+});
+
+test('filterPendingNativeWindows excludes already-prayed windows so apps unblock after check-in', () => {
+  const windows = [
+    { dayKey: '2026-12-09', prayer: 'maghrib', start: 1000, end: 2000 },
+    { dayKey: '2026-12-09', prayer: 'isha', start: 2000, end: 3000 },
+  ];
+  const pending = filterPendingNativeWindows(windows, [{ id: '2026-12-09:isha' }]);
+  assert.equal(pending.length, 1);
+  assert.equal(pending[0].key, 'maghrib');
+  assert.deepEqual(
+    filterPendingNativeWindows(windows, [{ id: '2026-12-09:maghrib' }, { id: '2026-12-09:isha' }]),
+    [],
+  );
 });

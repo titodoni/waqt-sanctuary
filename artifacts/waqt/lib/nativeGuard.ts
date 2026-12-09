@@ -1,6 +1,7 @@
 import { NativeModules, Platform } from 'react-native';
-import type { Settings } from '@/context/AppContext';
+import type { PrayerRecord, Settings } from '@/context/AppContext';
 import type { Schedule } from '@/lib/prayer';
+import { filterPendingNativeWindows } from '@/lib/state';
 
 export interface WaqtGuardPermissions {
   notifications: boolean;
@@ -70,16 +71,14 @@ export const WaqtGuard: WaqtGuardNative = nativeModule ?? {
   async openBatterySettings() {},
 };
 
-export function syncNativeGuard(settings: Settings, schedule?: Schedule | null): void {
+export function syncNativeGuard(
+  settings: Settings,
+  schedule?: Schedule | null,
+  records: Pick<PrayerRecord, 'id'>[] = [],
+): void {
   if (!hasNativeAndroidGuard()) return;
-  const scheduleJson = schedule?.windows?.length
-    ? JSON.stringify(
-        schedule.windows.map((w) => ({
-          key: w.prayer,
-          start: w.start,
-          end: w.end,
-        })),
-      )
+  const scheduleJson = schedule
+    ? JSON.stringify(filterPendingNativeWindows(schedule.windows, records))
     : '';
   WaqtGuard.syncState(
     settings.restMode,

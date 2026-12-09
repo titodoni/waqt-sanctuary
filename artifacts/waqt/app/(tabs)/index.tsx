@@ -66,8 +66,8 @@ export default function NowScreen() {
   }, [nativeGuard, checkGuard]);
 
   useEffect(() => {
-    syncNativeGuard(settings, schedule);
-  }, [settings, schedule]);
+    syncNativeGuard(settings, schedule, records);
+  }, [settings, schedule, records]);
 
   const recMap = useMemo(() => new Map<string, PrayerRecord>(records.map((r) => [r.id, r])), [records]);
   const target = schedule?.active ?? schedule?.upcoming ?? null;

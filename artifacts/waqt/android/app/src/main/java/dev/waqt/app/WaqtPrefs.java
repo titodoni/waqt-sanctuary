@@ -23,6 +23,7 @@ public final class WaqtPrefs {
     private static final String KEY_KHUSHU_UNTIL = "khushu_until_ms";
     private static final String KEY_KHUSHU_DURATION = "khushu_duration_min";
     private static final String KEY_PENDING_CHECKIN = "pending_checkin";
+    private static final String KEY_COMPLETED_UNTIL = "completed_until_ms";
     private static final String KEY_SNOOZE_DELTA = "snooze_count_delta";
     private static final String KEY_RECLAIMED_DELTA = "reclaimed_minutes_delta";
 
@@ -66,6 +67,7 @@ public final class WaqtPrefs {
         if (scheduleJson != null && !scheduleJson.isEmpty()) {
             ed.putString(KEY_SCHEDULE_JSON, scheduleJson);
             ed.putLong(KEY_LAST_SYNCED_AT, System.currentTimeMillis());
+            ed.putLong(KEY_COMPLETED_UNTIL, 0L);
         }
         ed.apply();
     }
@@ -178,13 +180,33 @@ public final class WaqtPrefs {
                 ? Math.max(1, (int) Math.round((now - started) / 60000.0))
                 : getKhushuDurationMin();
         int reclaimed = prefs.getInt(KEY_RECLAIMED_DELTA, 0) + elapsedMin;
+        long activeEnd = getActiveWindowEndMs(now);
         prefs.edit()
                 .putLong(KEY_KHUSHU_STARTED, 0L)
                 .putLong(KEY_KHUSHU_UNTIL, 0L)
                 .putLong(KEY_DEBUG_FORCE_UNTIL, 0L)
+                .putLong(KEY_COMPLETED_UNTIL, activeEnd)
                 .putBoolean(KEY_PENDING_CHECKIN, true)
                 .putInt(KEY_RECLAIMED_DELTA, reclaimed)
                 .apply();
+    }
+
+    private long getActiveWindowEndMs(long now) {
+        String raw = prefs.getString(KEY_SCHEDULE_JSON, "");
+        if (raw == null || raw.isEmpty()) return 0L;
+        try {
+            JSONArray arr = new JSONArray(raw);
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject item = arr.getJSONObject(i);
+                long start = item.optLong("start", 0L);
+                long end = item.optLong("end", 0L);
+                if (start > 0L && end > start && now >= start && now < end) {
+                    return end;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return 0L;
     }
 
     public boolean consumePendingCheckin() {
@@ -215,6 +237,9 @@ public final class WaqtPrefs {
         String raw = prefs.getString(KEY_SCHEDULE_JSON, "");
         long syncedAt = getLastSyncedAtMs();
         long now = System.currentTimeMillis();
+        if (now < prefs.getLong(KEY_COMPLETED_UNTIL, 0L)) {
+            return null;
+        }
         if (raw == null || raw.isEmpty() || syncedAt <= 0L || (now - syncedAt) > STALE_SCHEDULE_MS) {
             return null;
         }

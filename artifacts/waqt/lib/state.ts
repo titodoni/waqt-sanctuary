@@ -77,6 +77,20 @@ export interface NativeScheduleWindow {
 }
 
 /**
+ * Filter prayer windows down to ONLY unprayed windows for the native Android guard.
+ * Once a prayer is logged in `records` (`${dayKey}:${prayer}`), it must no longer block apps.
+ */
+export function filterPendingNativeWindows(
+  windows: Array<{ dayKey: string; prayer: string; start: number; end: number }>,
+  records: Array<{ id: string }>,
+): NativeScheduleWindow[] {
+  const prayed = new Set(records.map((r) => r.id));
+  return windows
+    .filter((w) => !prayed.has(`${w.dayKey}:${w.prayer}`))
+    .map((w) => ({ key: w.prayer, start: w.start, end: w.end }));
+}
+
+/**
  * Pure mirror of WaqtPrefs.getActivePrayerLabel window matching.
  * Returns null if windows are empty, schedule is stale (>24h), or no window contains `now`.
  */
