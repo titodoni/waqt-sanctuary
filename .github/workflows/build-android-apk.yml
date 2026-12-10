@@ -42,7 +42,16 @@ jobs:
         run: pnpm --filter @workspace/waqt run typecheck
 
       - name: Build native Android Release APK
+        env:
+          WAQT_KEYSTORE_B64: ${{ secrets.WAQT_KEYSTORE_B64 }}
+          WAQT_STORE_PASSWORD: ${{ secrets.WAQT_STORE_PASSWORD }}
+          WAQT_KEY_PASSWORD: ${{ secrets.WAQT_KEY_PASSWORD }}
+          WAQT_KEY_ALIAS: ${{ secrets.WAQT_KEY_ALIAS }}
         run: |
+          if [ -n "$WAQT_KEYSTORE_B64" ]; then
+            echo "$WAQT_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/waqt-release.jks"
+            export WAQT_KEYSTORE_PATH="$RUNNER_TEMP/waqt-release.jks"
+          fi
           cd artifacts/waqt/android
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
