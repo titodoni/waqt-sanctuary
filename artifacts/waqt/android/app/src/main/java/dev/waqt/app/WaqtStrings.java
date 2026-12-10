@@ -111,34 +111,38 @@ public final class WaqtStrings {
 
     public static String surahLabel(String lang, boolean khushu) {
         switch (normLang(lang)) {
-            case "id": return khushu ? "QS. Al-Mu'minun · 23:1–2" : "QS. An-Nisa' · 4:103";
-            case "ms": return khushu ? "Surah Al-Mu'minun · 23:1–2" : "Surah An-Nisa' · 4:103";
-            case "ar": return khushu ? "سورة المؤمنون · \u206623:1–2\u2069" : "سورة النساء · \u20664:103\u2069";
-            default: return khushu ? "Surah Al-Mu'minun · 23:1–2" : "Surah An-Nisa' · 4:103";
+            case "id": return khushu ? "QS. Al-Mu'minun 23:1–2" : "QS. An-Nisa' 4:103";
+            case "ms": return khushu ? "Surah Al-Mu'minun 23:1–2" : "Surah An-Nisa' 4:103";
+            case "ar": return khushu ? "سورة المؤمنون \u206623:1–2\u2069" : "سورة النساء \u20664:103\u2069";
+            default: return khushu ? "Surah Al-Mu'minun 23:1–2" : "Surah An-Nisa' 4:103";
         }
     }
 
+    /** Verbatim from named editions (see lib/scriptureData.ts, design/copy/SCRIPTURE_AUDIT.md). */
+    public static String verseArabic(boolean khushu) {
+        return khushu
+                ? "قَدْ أَفْلَحَ ٱلْمُؤْمِنُونَ\nٱلَّذِينَ هُمْ فِى صَلَاتِهِمْ خَٰشِعُونَ"
+                : "فَإِذَا قَضَيْتُمُ ٱلصَّلَوٰةَ فَٱذْكُرُوا۟ ٱللَّهَ قِيَٰمًۭا وَقُعُودًۭا وَعَلَىٰ جُنُوبِكُمْ ۚ فَإِذَا ٱطْمَأْنَنتُمْ فَأَقِيمُوا۟ ٱلصَّلَوٰةَ ۚ إِنَّ ٱلصَّلَوٰةَ كَانَتْ عَلَى ٱلْمُؤْمِنِينَ كِتَٰبًۭا مَّوْقُوتًۭا";
+    }
+
+    /** Translation under the Arabic: en Saheeh International, id Kemenag, ms Basmeih; empty for Arabic. */
     public static String verseMeaning(String lang, boolean khushu) {
         switch (normLang(lang)) {
             case "id":
-                return verseMeaningId(khushu);
+                return khushu
+                        ? "Sungguh beruntung orang-orang yang beriman, (yaitu) orang yang khusyuk dalam salatnya,"
+                        : "Selanjutnya, apabila kamu telah menyelesaikan salat(mu), ingatlah Allah ketika kamu berdiri, pada waktu duduk dan ketika berbaring. Kemudian, apabila kamu telah merasa aman, maka laksanakanlah salat itu (sebagaimana biasa). Sungguh, salat itu adalah kewajiban yang ditentukan waktunya bagi orang-orang yang beriman.";
             case "ms":
                 return khushu
-                        ? "\"Sesungguhnya berjayalah orang-orang yang beriman, iaitu mereka yang khusyuk dalam solatnya.\""
-                        : "\"Sesungguhnya solat itu adalah satu ketetapan yang diwajibkan atas orang-orang yang beriman menurut waktunya.\"";
+                        ? "Sesungguhnya berjayalah orang-orang yang beriman, Iaitu mereka yang khusyuk dalam sembahyangnya;"
+                        : "Kemudian apabila kamu telah selesai mengerjakan sembahyang, maka hendaklah kamu menyebut dan mengingati Allah semasa kamu berdiri atau duduk, dan semasa kamu berbaring. Kemudian apabila kamu telah merasa tenteram (berada dalam keadaan aman) maka dirikanlah sembahyang itu (dengan sempurna sebagaimana biasa). Sesungguhnya sembahyang itu adalah satu ketetapan yang diwajibkan atas orang-orang yang beriman, yang tertentu waktunya.";
             case "ar":
                 return "";
             default:
                 return khushu
-                        ? "\"Successful indeed are the believers—those who are humbly focused in their prayers.\""
-                        : "\"Indeed, prayer has been decreed upon the believers at specified times.\"";
+                        ? "Certainly will the believers have succeeded: They who are during their prayer humbly submissive"
+                        : "And when you have completed the prayer, remember Allah standing, sitting, or [lying] on your sides. But when you become secure, re-establish [regular] prayer. Indeed, prayer has been decreed upon the believers a decree of specified times.";
         }
-    }
-
-    public static String verseMeaningId(boolean khushu) {
-        return khushu
-                ? "\"Sungguh beruntung orang-orang yang beriman, yaitu orang-orang yang khusyuk dalam salatnya.\""
-                : "\"Sungguh, salat itu adalah kewajiban yang ditentukan waktunya atas orang-orang yang beriman.\"";
     }
 
     public static String durationLabel(String lang) {

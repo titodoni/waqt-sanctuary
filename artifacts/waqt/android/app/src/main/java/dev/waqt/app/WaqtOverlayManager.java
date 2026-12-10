@@ -127,7 +127,7 @@ public final class WaqtOverlayManager {
         sub.setPadding(0, 0, 0, dp(16));
         root.addView(sub);
 
-        // Verse Card with Surah header, Arabic, active language, and Bahasa Indonesia
+        // Verse Card with Surah header, Arabic, and the active language translation (none for Arabic)
         LinearLayout card = new LinearLayout(appContext);
         card.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable cardBg = new GradientDrawable();
@@ -146,9 +146,7 @@ public final class WaqtOverlayManager {
         card.addView(surah);
 
         TextView arabic = new TextView(appContext);
-        arabic.setText(khushuMode
-                ? "قَدْ أَفْلَحَ الْمُؤْمِنُونَ ۝ الَّذِينَ هُمْ فِي صَلَاتِهِمْ خَاشِعُونَ"
-                : "إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا");
+        arabic.setText(WaqtStrings.verseArabic(khushuMode));
         arabic.setTextColor(textColor);
         arabic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
         arabic.setGravity(Gravity.END);
@@ -162,15 +160,6 @@ public final class WaqtOverlayManager {
             meaning.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             meaning.setPadding(0, dp(8), 0, 0);
             card.addView(meaning);
-        }
-
-        if (!"id".equals(lang)) {
-            TextView idMeaning = new TextView(appContext);
-            idMeaning.setText(WaqtStrings.verseMeaningId(khushuMode));
-            idMeaning.setTextColor(mutedColor);
-            idMeaning.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            idMeaning.setPadding(0, dp(6), 0, 0);
-            card.addView(idMeaning);
         }
 
         root.addView(card);
