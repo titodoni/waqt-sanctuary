@@ -14,6 +14,7 @@ import { METHOD_SHORT, METHODS } from '@/lib/prayer';
 import { haptic } from '@/lib/haptics';
 import { Btn, Card, Chip, dirProps, F, FadeIn, ND, Segmented, T, useWebInsets } from '@/components/ui';
 import { AmbientGlow, LocationNotice } from '@/components/prayer';
+import { BrandMark } from '@/components/brand/BrandMark';
 
 const APPS: { name: string; icon: keyof typeof MaterialCommunityIcons.glyphMap }[] = [
   { name: 'Instagram', icon: 'instagram' },
@@ -228,7 +229,7 @@ export default function OnboardingScreen() {
                   ]}
                 />
                 <View style={[styles.emblemCore, { backgroundColor: c.card, borderColor: c.border }]}>
-                  <MaterialCommunityIcons name="lamp" size={34} color={c.primary} />
+                  <BrandMark size="md" />
                 </View>
               </View>
 
@@ -835,7 +836,7 @@ const styles = StyleSheet.create({
   progressDot: { height: 4, borderRadius: 2 },
   emblemWrap: { width: 88, height: 88, alignItems: 'center', justifyContent: 'center' },
   emblemHalo: { position: 'absolute', width: 88, height: 88, borderRadius: 44 },
-  emblemCore: { width: 64, height: 64, borderRadius: 32, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  emblemCore: { width: 72, height: 72, borderRadius: 36, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   iconBadge: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   langGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   langCard: { width: '48%', minHeight: 52, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

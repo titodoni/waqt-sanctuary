@@ -13,6 +13,7 @@ import { haptic } from '@/lib/haptics';
 import { Btn, Card, dirProps, F, FadeIn, Skeleton, T, useWebInsets } from '@/components/ui';
 import { AmbientGlow, LocationNotice, MosqueSheet, PrayerDetailSheet, PrayerTiles, QiblaSheet, SunArc, useSky } from '@/components/prayer';
 import { PlatformNotice } from '@/components/PlatformNotice';
+import { BrandMark } from '@/components/brand/BrandMark';
 
 export default function NowScreen() {
   const c = useColors();
@@ -124,7 +125,10 @@ export default function NowScreen() {
         <FadeIn style={styles.header}>
           <View style={styles.headerTop}>
             <View {...(dirProps(false) as object)}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <BrandMark size="sm" />
               <T variant="display" style={{ fontSize: 28, lineHeight: 34, fontFamily: F.display, letterSpacing: -0.6, writingDirection: 'ltr', textAlign: 'left' }}>waqt<T variant="display" color={c.primary} style={{ fontSize: 28, fontFamily: F.display, writingDirection: 'ltr' }}>.</T></T>
+              </View>
             </View>
             <Pressable testID="location-pill" onPress={loc.sync} accessibilityRole="button" accessibilityLabel={t('syncGps')} style={[styles.pill, { borderColor: c.border, backgroundColor: c.card }]}>
               <Feather name={settings.location.source === 'gps' ? 'navigation' : 'map-pin'} size={12} color={c.primary} />

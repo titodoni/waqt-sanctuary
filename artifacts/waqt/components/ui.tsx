@@ -2,6 +2,8 @@ import React, { useEffect, useRef } from 'react';
 import {
   Animated, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Switch, Text, TextStyle, View, ViewStyle,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { useApp } from '@/context/AppContext';
@@ -42,7 +44,7 @@ export function T({
     label: { fontFamily: isRTL ? F.arabicBold : F.medium, fontSize: 11.5, letterSpacing: isRTL ? 0 : 1.4, textTransform: isRTL ? 'none' : 'uppercase' },
     number: { fontFamily: F.display, fontSize: 44, letterSpacing: -1.2, fontVariant: ['tabular-nums'] },
   }[variant] as TextStyle;
-  const defColor = variant === 'label' || variant === 'small' ? c.mutedForeground : c.foreground;
+  const defColor = variant === 'label' || variant === 'small' ? c.textSoft : c.foreground;
   return (
     <Text numberOfLines={numberOfLines} style={[base, { color: color ?? defColor, writingDirection: isRTL ? 'rtl' : 'ltr', textAlign: isRTL ? 'right' : 'left' }, style]}>
       {children}
@@ -93,16 +95,89 @@ export function Btn({ label, onPress, kind = 'primary', testID, disabled, style,
   );
 }
 
-export function Chip({ label, active, onPress, testID }: { label: string; active: boolean; onPress: () => void; testID?: string }) {
+export function Chip({ label, active, onPress, testID, icon }: { label: string; active: boolean; onPress: () => void; testID?: string; icon?: React.ReactNode }) {
   const c = useColors();
   return (
     <Pressable
       testID={testID}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
       onPress={() => { haptic.tap(); onPress(); }}
       style={[styles.chip, { backgroundColor: active ? c.primary : c.secondary, borderColor: active ? c.primary : c.border }]}
     >
-      <T variant="small" color={active ? c.primaryForeground : c.secondaryForeground} style={{ fontFamily: F.medium }}>{label}</T>
+      {icon}
+      <T variant="small" color={active ? c.primaryForeground : c.secondaryForeground} style={{ fontFamily: active ? F.bold : F.medium }}>{label}</T>
     </Pressable>
+  );
+}
+
+export type Tone = 'plain' | 'gold' | 'sage' | 'moon' | 'amber';
+
+function toneColors(c: ReturnType<typeof useColors>, tone: Tone) {
+  switch (tone) {
+    case 'gold': return { grad: c.tintGold, badge: c.badgeGold, icon: c.gold };
+    case 'sage': return { grad: c.tintSage, badge: c.badgeSage, icon: c.sage };
+    case 'moon': return { grad: c.tintMoon, badge: c.badgeMoon, icon: c.moonGlow };
+    case 'amber': return { grad: c.tintAmber, badge: c.badgeGold, icon: c.primaryText };
+    default: return { grad: null, badge: c.badgeGold, icon: c.primaryText };
+  }
+}
+
+/** Round icon holder for card headers: 36px (radius 12) or 72px hero (radius 24). */
+export function IconBadge({ tone = 'gold', icon, lib = 'feather', size = 36 }: {
+  tone?: Tone; icon: string; lib?: 'feather' | 'mci'; size?: 36 | 72;
+}) {
+  const c = useColors();
+  const tc = toneColors(c, tone);
+  const glyph = size === 72 ? 36 : 20;
+  return (
+    <View accessible={false} importantForAccessibility="no-hide-descendants" style={{ width: size, height: size, borderRadius: size === 72 ? 24 : 12, backgroundColor: tc.badge, alignItems: 'center', justifyContent: 'center' }}>
+      {lib === 'mci'
+        ? <MaterialCommunityIcons name={icon as never} size={glyph} color={tc.icon} />
+        : <Feather name={icon as never} size={glyph} color={tc.icon} />}
+    </View>
+  );
+}
+
+/** Display-only tag: tone background, optional 15px icon + 13px text. */
+export function Tag({ label, tone = 'gold', icon }: { label: string; tone?: Tone; icon?: string }) {
+  const c = useColors();
+  const tc = toneColors(c, tone);
+  return (
+    <View style={[styles.tag, { backgroundColor: tc.badge }]}>
+      {icon ? <Feather name={icon as never} size={15} color={tc.icon} /> : null}
+      <T variant="small" color={c.foreground} style={{ fontSize: 13, fontFamily: F.medium }}>{label}</T>
+    </View>
+  );
+}
+
+/** Card with a tint gradient and an optional header (IconBadge + title + trailing control). */
+export function SectionCard({ tone = 'plain', icon, iconLib, title, trailing, children, style, testID }: {
+  tone?: Tone; icon?: string; iconLib?: 'feather' | 'mci'; title?: string; trailing?: React.ReactNode;
+  children?: React.ReactNode; style?: StyleProp<ViewStyle>; testID?: string;
+}) {
+  const c = useColors();
+  const { isRTL } = useApp();
+  const tc = toneColors(c, tone);
+  const body = (
+    <>
+      {title ? (
+        <View style={[styles.sectionHead, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+          {icon ? <IconBadge tone={tone} icon={icon} lib={iconLib} /> : null}
+          <View style={{ flex: 1 }}><T variant="title" style={{ fontSize: 18, lineHeight: isRTL ? 29 : 24 }}>{title}</T></View>
+          {trailing}
+        </View>
+      ) : null}
+      {children}
+    </>
+  );
+  const box: ViewStyle = { borderRadius: c.radius, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, padding: 16, gap: 12, overflow: 'hidden' };
+  if (!tc.grad) return <View testID={testID} style={[box, { backgroundColor: c.card }, style]}>{body}</View>;
+  return (
+    <View testID={testID} style={[box, { backgroundColor: c.card }, style]}>
+      <LinearGradient colors={tc.grad as [string, string, string]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      {body}
+    </View>
   );
 }
 
@@ -220,7 +295,9 @@ export function FadeIn({ children, delay = 0, style }: { children: React.ReactNo
 
 const styles = StyleSheet.create({
   btn: { minHeight: 54, borderRadius: 999, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderWidth: 1 },
-  chip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, borderWidth: 1 },
+  chip: { minHeight: 44, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  tag: { minHeight: 28, paddingHorizontal: 10, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
+  sectionHead: { alignItems: 'center', gap: 12 },
   seg: { flexDirection: 'row', borderRadius: 999, padding: 4, borderWidth: StyleSheet.hairlineWidth },
   segItem: { flex: 1, paddingVertical: 9, borderRadius: 999, alignItems: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 6 },

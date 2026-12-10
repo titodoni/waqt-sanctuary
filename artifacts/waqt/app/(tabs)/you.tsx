@@ -14,6 +14,7 @@ import { Btn, Card, Chip, F, Segmented, Sheet, SwitchRow, T, useWebInsets } from
 import { LocationNotice, MethodSheet } from '@/components/prayer';
 import { PlatformNotice } from '@/components/PlatformNotice';
 import { DevToolsSheet } from '@/components/DevTools';
+import { BrandMark } from '@/components/brand/BrandMark';
 
 const APPS = ['Instagram', 'TikTok', 'YouTube', 'X', 'Reddit', 'Snapchat', 'Threads', 'Discord', 'Netflix'];
 
@@ -164,7 +165,10 @@ export default function YouScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView contentContainerStyle={{ paddingTop: top + 14, paddingBottom: bottom + 110, paddingHorizontal: 18, gap: 22 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <T variant="display" style={{ fontSize: 30 }}>{t('youTitle')}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <BrandMark size="md" />
+          <T variant="display" style={{ fontSize: 30, flexShrink: 1 }}>{t('youTitle')}</T>
+        </View>
 
         <Section icon="shield-half-full" title={t('sectionShield')} testID="section-shield">
           {nativeGuard ? (

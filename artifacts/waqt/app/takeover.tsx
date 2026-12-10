@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { SnoozeReason, uid, useApp } from '@/context/AppContext';
@@ -11,6 +11,7 @@ import { haptic } from '@/lib/haptics';
 import { hasNativeAndroidGuard } from '@/lib/nativeGuard';
 import { Btn, Chip, F, FadeIn, ND, ScriptureCard, Sheet, Skeleton, T, useWebInsets } from '@/components/ui';
 import { AmbientGlow, PRAYER_ICON, useSky } from '@/components/prayer';
+import { BrandMark } from '@/components/brand/BrandMark';
 
 const REGULAR = [5, 10, 15, 20, 30];
 const JUMUAH = [15, 30, 45, 60];
@@ -119,6 +120,11 @@ export default function TakeoverScreen() {
           <Pressable testID="takeover-close" onPress={goHome} hitSlop={12} accessibilityRole="button">
             <T variant="small" color={c.mutedForeground}>{t('notNow')}</T>
           </Pressable>
+        </View>
+
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }} testID="takeover-brand">
+          <BrandMark size="sm" />
+          <Text style={{ fontFamily: F.displayBold, fontSize: 18, color: c.foreground, letterSpacing: -0.4, writingDirection: 'ltr' }}>waqt<Text style={{ color: c.primary }}>.</Text></Text>
         </View>
 
         {loading ? (
