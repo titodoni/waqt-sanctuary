@@ -1,6 +1,6 @@
 # waqt. (`waqt-sanctuary`)
 
-Calm, private, anti-riyaa prayer-on-time companion: Expo / React Native app (`artifacts/waqt/`), native Android app blocker (`dev.waqt.app`), and browser simulation web demo.
+Calm, private, anti-riyaa prayer-on-time companion: Expo / React Native app (`artifacts/waqt/`), native Android app blocker (`id.waqt.app`), and browser simulation web demo.
 
 ## Run & Operate
 

@@ -54,7 +54,8 @@ jobs:
           fi
           cd artifacts/waqt/android
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleRelease bundleRelease --no-daemon
+          cp app/build/outputs/bundle/release/app-release.aab "${{ github.workspace }}/waqt.aab"
           cp app/build/outputs/apk/release/app-release.apk "${{ github.workspace }}/waqt.apk"
           ls -lh "${{ github.workspace }}/waqt.apk"
 
@@ -62,7 +63,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: waqt-android-apk
-          path: waqt.apk
+          path: |
+            waqt.apk
+            waqt.aab
 
       - name: Publish latest-apk GitHub Release
         env:
@@ -71,9 +74,9 @@ jobs:
           if gh release view latest-apk >/dev/null 2>&1; then
             git tag -f latest-apk "${{ github.sha }}"
             git push -f origin refs/tags/latest-apk
-            gh release upload latest-apk waqt.apk --clobber
+            gh release upload latest-apk waqt.apk waqt.aab --clobber
           else
-            gh release create latest-apk waqt.apk \
+            gh release create latest-apk waqt.apk waqt.aab \
               --title "waqt. Native Android APK" \
               --notes "Standalone native React Native Android APK with OS-level Accessibility + Overlay prayer blocker."
           fi

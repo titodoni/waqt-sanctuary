@@ -15,7 +15,7 @@
       }
     },
     "android": {
-      "package": "dev.waqt.app",
+      "package": "id.waqt.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/icon.png",
         "backgroundColor": "#080706"

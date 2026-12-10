@@ -5,7 +5,7 @@
 | Field | Value |
 | --- | --- |
 | **App Name** | `waqt.` |
-| **Package ID** | `dev.waqt.app` |
+| **Package ID** | `id.waqt.app` |
 | **Version** | `1.3.0` (versionCode 4). Standalone release APK, Hermes + native Android guard, **arm64-v8a + armeabi-v7a** (56 MB measured; x86 and x86_64 emulator libraries removed, the earlier 4-ABI universal APK was 113 MB). |
 | **Git Commit** | `5ab0c22` (`titodoni/waqt-sanctuary` `main`), tags `v1.0.1`, `v1.1.0`, `v1.3.0` |
 | **CI Build Run** | GitHub Actions `#48458863060` (2026-12-10): typecheck + APK build succeeded. The release-publish step failed on a GitHub tag-rules error, so the APK was uploaded to `latest-apk` manually. |
@@ -36,7 +36,7 @@ Mark each item `[x]` (Pass) or `[!]` (Fail — log details in Section 3).
 
 ### A. Installation \& Launch
 
-- \[ ✓\] **A1. Clean install:** Uninstalled any previous `dev.waqt.app` build; installed `waqt.apk` cleanly without signature errors.
+- \[ ✓\] **A1. Clean install:** Uninstalled any previous `id.waqt.app` build; installed `waqt.apk` cleanly without signature errors.
 - \[ ✓\] **A2. Launcher icon \& name:** Home screen / app drawer shows `waqt.` with the dark crescent-clock icon.
 - \[✓ \] **A3. Direct native launch:** Opening the app goes **straight into the native app** (`Now · Stats · You` tabs) — zero landing page, zero WebView chrome.
 - \[ ✓\] **A4. Offline boot:** Force-close app, toggle airplane mode or open offline; app boots immediately from the embedded bundle without needing Metro or internet to render.

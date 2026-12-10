@@ -32,7 +32,7 @@ export const OVERPASS_ENDPOINTS = [
   'https://overpass.kumi.systems/api/interpreter',
 ] as const;
 
-export const OVERPASS_USER_AGENT = 'waqt/1.0 (dev.waqt.app)';
+export const OVERPASS_USER_AGENT = 'waqt/1.0 (id.waqt.app)';
 
 export function haversine(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const R = 6371000;

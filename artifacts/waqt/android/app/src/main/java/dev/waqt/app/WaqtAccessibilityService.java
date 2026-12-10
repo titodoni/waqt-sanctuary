@@ -21,7 +21,7 @@ public class WaqtAccessibilityService extends AccessibilityService {
         lastForegroundPackage = pkg;
 
         // Never block ourselves or transient system UI / keyboards
-        if ("dev.waqt.app".equals(pkg)
+        if (getPackageName().equals(pkg)
                 || "com.android.systemui".equals(pkg)
                 || pkg.contains("inputmethod")
                 || pkg.contains("keyboard")) {
