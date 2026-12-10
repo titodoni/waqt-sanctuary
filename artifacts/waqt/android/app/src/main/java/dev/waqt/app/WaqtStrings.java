@@ -81,10 +81,10 @@ public final class WaqtStrings {
 
     public static String badge(String lang, boolean khushu) {
         switch (normLang(lang)) {
-            case "id": return khushu ? "KHUSYUK · WAKTU SALAT" : "WAQT · WAKTU SALAT";
-            case "ms": return khushu ? "KHUSYUK · WAKTU SOLAT" : "WAQT · WAKTU SOLAT";
+            case "id": return khushu ? "Khusyuk · waktu salat" : "Waktu salat";
+            case "ms": return khushu ? "Khusyuk · waktu solat" : "Waktu solat";
             case "ar": return khushu ? "الخشوع · وقت الصلاة" : "حان وقت الصلاة";
-            default: return khushu ? "KHUSHU · TIME TO PRAY" : "WAQT · PRAYER TIME";
+            default: return khushu ? "Khushu · time to pray" : "Prayer time";
         }
     }
 
@@ -142,6 +142,15 @@ public final class WaqtStrings {
                 return khushu
                         ? "Certainly will the believers have succeeded: They who are during their prayer humbly submissive"
                         : "And when you have completed the prayer, remember Allah standing, sitting, or [lying] on your sides. But when you become secure, re-establish [regular] prayer. Indeed, prayer has been decreed upon the believers a decree of specified times.";
+        }
+    }
+
+    public static String timeLeftLabel(String lang) {
+        switch (normLang(lang)) {
+            case "id": return "Waktu tersisa";
+            case "ms": return "Masa berbaki";
+            case "ar": return "الوقت المتبقي";
+            default: return "Time left";
         }
     }
 

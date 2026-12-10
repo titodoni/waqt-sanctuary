@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { SnoozeReason, uid, useApp } from '@/context/AppContext';
 import { useColors } from '@/hooks/useColors';
 import { isFridayFor, usePrayerTimes } from '@/hooks/usePrayerTimes';
@@ -9,13 +9,16 @@ import { formatCountdown } from '@/lib/prayer';
 import { SCRIPTURE } from '@/lib/i18n';
 import { haptic } from '@/lib/haptics';
 import { hasNativeAndroidGuard } from '@/lib/nativeGuard';
-import { Btn, Chip, F, FadeIn, ND, ScriptureCard, Sheet, Skeleton, T, useWebInsets } from '@/components/ui';
-import { AmbientGlow, PRAYER_ICON, useSky } from '@/components/prayer';
+import { Btn, Chip, F, FadeIn, ScriptureCard, Sheet, Skeleton, T, useWebInsets } from '@/components/ui';
+import { AmbientGlow, useSky } from '@/components/prayer';
 import { BrandMark } from '@/components/brand/BrandMark';
+import { Lamp } from '@/components/Lamp';
 
 const REGULAR = [5, 10, 15, 20, 30];
 const JUMUAH = [15, 30, 45, 60];
 const HOLD_MS = 5000;
+/** Product rule: a snooze lasts 5 minutes (matches the native overlay's addSnooze5Min). */
+const SNOOZE_MIN = 5;
 
 function goHome() {
   if (router.canDismiss()) router.dismissAll();
@@ -24,6 +27,8 @@ function goHome() {
 
 export default function TakeoverScreen() {
   const c = useColors();
+  const params = useLocalSearchParams<{ app?: string }>();
+  const openedApp = typeof params.app === 'string' && params.app.trim() ? params.app.trim().slice(0, 40) : null;
   const { t, settings, devTools, startFocus, addSnooze } = useApp();
   const { top, bottom } = useWebInsets();
   const { now, schedule, loading } = usePrayerTimes();
@@ -74,7 +79,7 @@ export default function TakeoverScreen() {
 
   const chooseReason = (r: SnoozeReason) => {
     if (!target) { setReasonOpen(false); goHome(); return; }
-    addSnooze({ id: uid(), dayKey: target.dayKey, prayer: target.prayer, reason: r, at: Date.now(), until: Date.now() + 10 * 60000 });
+    addSnooze({ id: uid(), dayKey: target.dayKey, prayer: target.prayer, reason: r, at: Date.now(), until: Date.now() + SNOOZE_MIN * 60000 });
     haptic.warn();
     setReasonOpen(false);
     goHome();
@@ -96,17 +101,7 @@ export default function TakeoverScreen() {
     router.replace('/focus');
   };
 
-  const breathe = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(Animated.sequence([
-      Animated.timing(breathe, { toValue: 1, duration: 3200, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
-      Animated.timing(breathe, { toValue: 0, duration: 3200, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
-    ]));
-    loop.start();
-    return () => loop.stop();
-  }, [breathe]);
-
-  const scripture = jumuah ? [SCRIPTURE.jumuah9] : [SCRIPTURE.nisa103, SCRIPTURE.bukhari527];
+  const verse = jumuah ? SCRIPTURE.jumuah9 : SCRIPTURE.nisa103;
   const holdText = !holding ? t('holdSnooze') : phase === 0 ? t('holdP1') : phase === 1 ? t('holdP2') : t('holdP3');
 
   return (
@@ -115,10 +110,10 @@ export default function TakeoverScreen() {
       <ScrollView contentContainerStyle={{ paddingTop: top + 12, paddingBottom: bottom + 24, paddingHorizontal: 20, gap: 16 }} showsVerticalScrollIndicator={false}>
         <View style={styles.topRow}>
           <View style={[styles.badge, { borderColor: c.border }]}>
-            <T variant="small" color={c.mutedForeground} style={{ fontSize: 11, fontFamily: F.medium }}>{t('prepBadge')}</T>
+            <T variant="small" color={c.textSoft} style={{ fontSize: 12, fontFamily: F.medium }}>{t('prepBadge')}</T>
           </View>
           <Pressable testID="takeover-close" onPress={goHome} hitSlop={12} accessibilityRole="button">
-            <T variant="small" color={c.mutedForeground}>{t('notNow')}</T>
+            <T variant="small" color={c.textSoft}>{t('notNow')}</T>
           </Pressable>
         </View>
 
@@ -130,20 +125,27 @@ export default function TakeoverScreen() {
         {loading ? (
           <Skeleton h={110} />
         ) : (
-          <FadeIn style={{ alignItems: 'center', gap: 6, paddingTop: 4 }}>
-            <View style={{ width: 64, height: 64, alignItems: 'center', justifyContent: 'center' }}>
-              <Animated.View style={[styles.halo, { backgroundColor: c.primary, opacity: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.08, 0.2] }), transform: [{ scale: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1.15] }) }] }]} />
-              {target ? <MaterialCommunityIcons name={PRAYER_ICON[target.prayer]} size={30} color={c.primary} /> : <MaterialCommunityIcons name="moon-waning-crescent" size={30} color={c.primary} />}
+          <FadeIn style={{ alignItems: 'center', gap: 8, paddingTop: 8 }}>
+            <View style={{ width: 112, height: 112, alignItems: 'center', justifyContent: 'center' }} testID="takeover-lamp">
+              {target ? (
+                <Lamp state="first" size={84} next ignite />
+              ) : (
+                <MaterialCommunityIcons name="moon-waning-crescent" size={48} color={c.primary} />
+              )}
             </View>
-            <T variant="display" style={{ textAlign: 'center', fontSize: 32, lineHeight: 42 }}>
+            <T variant="display" style={{ textAlign: 'center' }}>
               {target ? (active ? t('itsTime', { p: pName }) : t('prepareFor', { p: pName })) : t('noSession')}
             </T>
+            {openedApp ? <T variant="small" style={{ textAlign: 'center', maxWidth: 300 }}>{t('openedApp', { a: openedApp })}</T> : null}
             {target ? (
-              <T variant="small" style={{ textAlign: 'center', fontVariant: ['tabular-nums'] }}>
-                {active
-                  ? `${active.prayer === 'fajr' ? t('shuruqIn') : t('closesIn', { p: pName })} ${formatCountdown(active.end - now)}`
-                  : `${t('beginsIn', { p: pName })} ${formatCountdown(target.start - now)}`}
-              </T>
+              <View style={[styles.appChip, { backgroundColor: c.cardRaised, borderColor: c.border }]} testID="takeover-chip">
+                {openedApp ? <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{openedApp} ·</T> : null}
+                <T variant="small" color={c.textSoft} style={{ fontVariant: ['tabular-nums'] }}>
+                  {active
+                    ? `${active.prayer === 'fajr' ? t('shuruqIn') : t('closesIn', { p: pName })} ${formatCountdown(active.end - now)}`
+                    : `${t('beginsIn', { p: pName })} ${formatCountdown(target.start - now)}`}
+                </T>
+              </View>
             ) : null}
           </FadeIn>
         )}
@@ -159,18 +161,16 @@ export default function TakeoverScreen() {
 
         <Pressable testID="hold-snooze" onPressIn={pressIn} onPressOut={pressOut} accessibilityRole="button" accessibilityHint={t('holdSnooze')}
           style={[styles.hold, { borderColor: holding ? c.primary : c.border, backgroundColor: c.card }]}>
-          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.primarySoft, width: hold.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
-          <MaterialCommunityIcons name="gesture-tap-hold" size={17} color={c.mutedForeground} />
+          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.badgeGold, width: hold.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
+          <MaterialCommunityIcons name="gesture-tap-hold" size={17} color={c.textSoft} />
           <T variant="small" color={c.foreground} style={{ fontFamily: F.medium, flexShrink: 1, textAlign: 'center' }}>{holdText}</T>
         </Pressable>
 
         {!active && !loading ? <T variant="small" style={{ textAlign: 'center' }}>{t('noWindowNote')}</T> : null}
 
-        <View style={{ gap: 12, marginTop: 4 }}>
-          {scripture.map((s, i) => <FadeIn key={s.id} delay={200 + i * 140}><ScriptureCard s={s} testID={`scripture-${s.id}`} /></FadeIn>)}
-        </View>
+        <FadeIn delay={200} style={{ marginTop: 4 }}><ScriptureCard s={verse} testID={`scripture-${verse.id}`} /></FadeIn>
 
-        {!hasNativeAndroidGuard() ? <T variant="small" style={{ textAlign: 'center', fontSize: 11 }}>{t('notEnforced')}</T> : null}
+        {!hasNativeAndroidGuard() ? <T variant="small" style={{ textAlign: 'center' }}>{t('notEnforced')}</T> : null}
       </ScrollView>
 
       <Sheet visible={reasonOpen} onClose={() => setReasonOpen(false)} testID="reason-sheet">
@@ -189,7 +189,7 @@ export default function TakeoverScreen() {
 const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   badge: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
-  halo: { position: 'absolute', width: 64, height: 64, borderRadius: 32 },
+  appChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, paddingHorizontal: 14, minHeight: 36, flexWrap: 'wrap', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  hold: { minHeight: 52, borderRadius: 999, borderWidth: 1, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 },
+  hold: { minHeight: 56, borderRadius: 999, borderWidth: 1, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 },
 });
