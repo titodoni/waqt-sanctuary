@@ -29,12 +29,14 @@ export default function TakeoverScreen() {
   const c = useColors();
   const params = useLocalSearchParams<{ app?: string }>();
   const openedApp = typeof params.app === 'string' && params.app.trim() ? params.app.trim().slice(0, 40) : null;
-  const { t, settings, devTools, startFocus, addSnooze } = useApp();
+  const { t, settings, devTools, records, startFocus, addSnooze } = useApp();
   const { top, bottom } = useWebInsets();
   const { now, schedule, loading } = usePrayerTimes();
 
   const active = schedule?.active ?? null;
   const target = active ?? schedule?.upcoming ?? null;
+  const alreadyLogged = !!active && records.some((r) => r.id === `${active.dayKey}:${active.prayer}`);
+  useEffect(() => { if (alreadyLogged) goHome(); }, [alreadyLogged]);
   const jumuah = !!target && target.prayer === 'dhuhr' && isFridayFor(target, devTools.fridayOverride) && settings.gender === 'brother';
   const options = jumuah ? JUMUAH : REGULAR;
   const [duration, setDuration] = useState<number>(jumuah ? 30 : 10);

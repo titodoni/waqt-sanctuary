@@ -217,8 +217,15 @@ export default function NowScreen() {
         ) : null}
 
         <FadeIn delay={120} style={{ gap: 6 }}>
-          <Btn label={t('enterPrayer')} onPress={enter} testID="lock-in" style={{ minHeight: 60 }}
-            icon={<MaterialCommunityIcons name="lamp" size={20} color={c.primaryForeground} />} />
+          {activeW && recMap.has(`${activeW.dayKey}:${activeW.prayer}`) ? (
+            <View testID="already-logged" style={[styles.banner, { backgroundColor: c.card, borderColor: c.border, minHeight: 60 }]}>
+              <MaterialCommunityIcons name="check-circle-outline" size={20} color={c.primary} />
+              <T color={c.foreground} style={{ flex: 1, fontFamily: F.medium }}>{t('alreadyLogged', { p: pName(activeW.prayer) })}</T>
+            </View>
+          ) : (
+            <Btn label={t('enterPrayer')} onPress={enter} testID="lock-in" style={{ minHeight: 60 }}
+              icon={<MaterialCommunityIcons name="lamp" size={20} color={c.primaryForeground} />} />
+          )}
         </FadeIn>
 
         <FadeIn delay={160} style={styles.twoUp}>
