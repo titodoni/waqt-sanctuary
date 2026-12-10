@@ -40,7 +40,7 @@ export function usePrayerTimes() {
 
   // Date refresh: civil midnight or crossing tomorrow's Fajr re-anchors.
   useEffect(() => {
-    if (civilKey(now) !== civilKey(anchor) || (m && now >= m.times.fajr)) setAnchor(now);
+    if (civilKey(now) !== civilKey(anchor) || (m && Number.isFinite(m.times.fajr) && now >= m.times.fajr)) setAnchor(now);
   }, [now, anchor, m]);
 
   const schedule = useMemo(() => (t ? buildSchedule(y, t, m, now) : null), [y, t, m, now]);
@@ -52,7 +52,8 @@ export function usePrayerTimes() {
       if (!q.data) break;
       days.push(q.data);
     }
-    return buildMultiDayWindows(days);
+    // Drop windows whose start or end time is unknown (incomplete Aladhan day).
+    return buildMultiDayWindows(days).filter((w) => Number.isFinite(w.start) && Number.isFinite(w.end));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qs.map((q) => q.dataUpdatedAt).join(',')]);
 

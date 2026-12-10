@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { haversine } from './overpass';
+import { parseAladhanTimings, type TimeKey } from './aladhan';
 
 export type PrayerKey = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
 export const PRAYERS: PrayerKey[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
@@ -32,7 +33,7 @@ export const METHOD_SHORT: Record<number, string> = {
   8: 'Gulf', 9: 'Kuwait', 10: 'Qatar', 16: 'Dubai', 13: 'Diyanet', 12: 'UOIF', 15: 'MCW', 21: 'Morocco', 23: 'Jordan',
 };
 
-export type TimeKey = PrayerKey | 'sunrise';
+export type { TimeKey };
 
 export interface DayTimes {
   dateKey: string; // YYYY-MM-DD in the location's timezone
@@ -41,8 +42,10 @@ export interface DayTimes {
   hijriAr?: string;
   gregorian: string;
   timezone: string;
+  /** When `incomplete` is true, keys listed as unreadable by Aladhan are absent at runtime. */
   times: Record<TimeKey, number>;
   display: Record<TimeKey, string>;
+  incomplete?: boolean;
   source: 'network' | 'cache';
   fetchedAt: number;
 }
@@ -52,10 +55,6 @@ export function civilKey(ts: number) {
   const d = new Date(ts);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
-
-const NAMES: Record<TimeKey, string> = {
-  fajr: 'Fajr', sunrise: 'Sunrise', dhuhr: 'Dhuhr', asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha',
-};
 
 function cacheKey(lat: number, lng: number, method: number, ts: number) {
   return `waqt:times:${lat.toFixed(3)},${lng.toFixed(3)}:${method}:${civilKey(ts)}`;
@@ -70,15 +69,14 @@ export async function fetchDay(lat: number, lng: number, method: number, ts: num
     const json = await res.json();
     if (json.code !== 200 || !json.data) throw new Error('Aladhan returned no timings');
     const d = json.data;
-    const times = {} as Record<TimeKey, number>;
-    const display = {} as Record<TimeKey, string>;
-    (Object.keys(NAMES) as TimeKey[]).forEach((k) => {
-      const iso: string = d.timings[NAMES[k]];
-      const t = Date.parse(iso);
-      if (!iso || Number.isNaN(t)) throw new Error('Unreadable time from Aladhan');
-      times[k] = t;
-      display[k] = iso.substring(11, 16);
-    });
+    const parsed = parseAladhanTimings(d);
+    const incomplete = parsed.missing.length > 0;
+    if (incomplete) {
+      const rawCached = await AsyncStorage.getItem(key).catch(() => null);
+      if (rawCached) return { ...(JSON.parse(rawCached) as DayTimes), source: 'cache' };
+    }
+    const times = parsed.times as Record<TimeKey, number>;
+    const display = parsed.display as Record<TimeKey, string>;
     const [dd, mm, yyyy] = String(d.date.gregorian.date).split('-');
     const out: DayTimes = {
       dateKey: `${yyyy}-${mm}-${dd}`,
@@ -89,10 +87,11 @@ export async function fetchDay(lat: number, lng: number, method: number, ts: num
       timezone: d.meta?.timezone ?? '',
       times,
       display,
+      ...(incomplete ? { incomplete: true } : {}),
       source: 'network',
       fetchedAt: Date.now(),
     };
-    AsyncStorage.setItem(key, JSON.stringify(out)).catch(() => {});
+    if (!incomplete) AsyncStorage.setItem(key, JSON.stringify(out)).catch(() => {});
     return out;
   } catch (e) {
     const raw = await AsyncStorage.getItem(key).catch(() => null);
@@ -139,12 +138,17 @@ export function buildSchedule(
     maghrib: day.times.isha,
     isha: next ? next.times.fajr : day.times.fajr + DAY_MS,
   };
-  const windows = PRAYERS.map((p) => ({
-    prayer: p, dayKey: day.dateKey, weekday: day.weekday, start: day.times[p], end: ends[p], display: day.display[p],
-  }));
+  const ok = (n: number | undefined): n is number => typeof n === 'number' && Number.isFinite(n);
+  const windows: PrayerWindow[] = [];
+  PRAYERS.forEach((p) => {
+    const start = day.times[p];
+    const end = ends[p];
+    if (!ok(start) || !ok(end)) return; // unknown time: skip the window, never invent one
+    windows.push({ prayer: p, dayKey: day.dateKey, weekday: day.weekday, start, end, display: day.display[p] });
+  });
   const active = windows.find((w) => now >= w.start && now < w.end) ?? null;
   let upcoming = windows.find((w) => w.start > now) ?? null;
-  if (!upcoming && next) {
+  if (!upcoming && next && ok(next.times.fajr) && ok(next.times.sunrise)) {
     upcoming = {
       prayer: 'fajr', dayKey: next.dateKey, weekday: next.weekday,
       start: next.times.fajr, end: next.times.sunrise, display: next.display.fajr,
