@@ -27,7 +27,7 @@ function mk(s: Omit<Scripture, 'arabic' | 'meaning'>): Scripture {
   return { ...s, arabic: s.ar, meaning: { ...s.tr, ar: '' } };
 }
 
-export const SCRIPTURE_IDS = ['nisa103', 'bukhari527', 'jumuah9', 'muminun1', 'muslim482'] as const;
+export const SCRIPTURE_IDS = ['nisa103', 'muslim85c', 'jumuah9', 'muminun1', 'muslim482'] as const;
 export type ScriptureId = (typeof SCRIPTURE_IDS)[number];
 
 export const SCRIPTURE: Record<ScriptureId, Scripture> = {
@@ -43,18 +43,18 @@ export const SCRIPTURE: Record<ScriptureId, Scripture> = {
     source: { en: "Surah An-Nisa' 4:103", id: "QS. An-Nisa' 4:103", ms: "Surah An-Nisa' 4:103", ar: "سورة النساء 4:103" },
     edition: { en: "en.sahih (Saheeh International)", id: "Kemenag, Indonesian Islamic Affairs Ministry (quran.com translation 33)", ms: "ms.basmeih (Basmeih)", ar: "quran-uthmani (api.alquran.cloud)" },
   }),
-  bukhari527: mk({
-    id: "bukhari527",
-    ref: "527",
-    ar: "سَأَلْتُ النَّبِيَّ صلى الله عليه وسلم أَىُّ الْعَمَلِ أَحَبُّ إِلَى اللَّهِ قَالَ ‏\"‏ الصَّلاَةُ عَلَى وَقْتِهَا ‏\"",
+  muslim85c: mk({
+    id: "muslim85c",
+    ref: "85c",
+    ar: "سَأَلْتُ رَسُولَ اللَّهِ صلى الله عليه وسلم أَىُّ الأَعْمَالِ أَحَبُّ إِلَى اللَّهِ قَالَ ‏\"‏ الصَّلاَةُ عَلَى وَقْتِهَا ‏\"",
     tr: {
-      en: "Narrated `Abdullah:I asked the Prophet (ﷺ) \"Which deed is the dearest to Allah?\" He replied, \"To offer the prayers at their early stated fixed times.\"",
-      id: "Aku pernah bertanya kepada Nabi shallallahu 'alaihi wasallam, \"Amal apakah yang paling dicintai oleh Allah?\" Beliau menjawab: \"Shalat pada waktunya.\"",
-      ms: "Narrated `Abdullah:I asked the Prophet (ﷺ) \"Which deed is the dearest to Allah?\" He replied, \"To offer the prayers at their early stated fixed times.\"",
+      en: "Which of the deeds are liked by Allah? He (the Holy Prophet) observed: Prayer at its proper time.",
+      id: "Saya bertanya kepada Rasulullah shallallahu 'alaihi wasallam, 'Amalah apakah yang paling dicintai Allah? ' Beliau menjawab: \"Shalat pada waktunya.\"",
+      ms: "Which of the deeds are liked by Allah? He (the Holy Prophet) observed: Prayer at its proper time.",
     },
     trFrom: { ms: 'en' },
-    source: { en: "Sahih al-Bukhari 527", id: "HR. Bukhari 527", ms: "Sahih al-Bukhari 527 · English translation", ar: "صحيح البخاري 527" },
-    edition: { en: "eng-bukhari (Sahih al Bukhari, English; fawazahmed0 hadith-api)", id: "ind-bukhari (Sahih al Bukhari, Indonesian; fawazahmed0 hadith-api)", ms: "No Malay edition available; English eng-bukhari shown instead", ar: "ara-bukhari (Sahih al Bukhari, Arabic; fawazahmed0 hadith-api)" },
+    source: { en: "Sahih Muslim 85c", id: "HR. Muslim 85c", ms: "Sahih Muslim 85c · English translation", ar: "صحيح مسلم 85c" },
+    edition: { en: "eng-muslim (Sahih Muslim, English by Abdul Hamid Siddiqui; fawazahmed0 hadith-api)", id: "ind-muslim (Sahih Muslim, Indonesian; fawazahmed0 hadith-api)", ms: "No Malay edition available; English eng-muslim (Siddiqui) shown instead", ar: "ara-muslim (Sahih Muslim, Arabic; fawazahmed0 hadith-api)" },
   }),
   jumuah9: mk({
     id: "jumuah9",

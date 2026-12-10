@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SnoozeReason, uid, useApp } from '@/context/AppContext';
@@ -101,13 +101,14 @@ export default function TakeoverScreen() {
     router.replace('/focus');
   };
 
+  const { height: winH } = useWindowDimensions();
   const verse = jumuah ? SCRIPTURE.jumuah9 : SCRIPTURE.nisa103;
   const holdText = !holding ? t('holdSnooze') : phase === 0 ? t('holdP1') : phase === 1 ? t('holdP2') : t('holdP3');
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }} testID="takeover-screen">
       <AmbientGlow tint={sky} height={top + 360} />
-      <ScrollView contentContainerStyle={{ paddingTop: top + 12, paddingBottom: bottom + 24, paddingHorizontal: 20, gap: 16 }} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: top + 12, paddingBottom: 16, paddingHorizontal: 20, gap: 16 }} showsVerticalScrollIndicator={false}>
         <View style={styles.topRow}>
           <View style={[styles.badge, { borderColor: c.border }]}>
             <T variant="small" color={c.textSoft} style={{ fontSize: 12, fontFamily: F.medium }}>{t('prepBadge')}</T>
@@ -157,6 +158,18 @@ export default function TakeoverScreen() {
           </View>
         </View>
 
+        {!active && !loading ? <T variant="small" style={{ textAlign: 'center' }}>{t('noWindowNote')}</T> : null}
+
+        <FadeIn delay={200} style={{ marginTop: 4 }}>
+          <ScrollView style={{ maxHeight: Math.round(winH * 0.3) }} nestedScrollEnabled showsVerticalScrollIndicator testID="scripture-scroll">
+            <ScriptureCard s={verse} testID={`scripture-${verse.id}`} />
+          </ScrollView>
+        </FadeIn>
+
+        {!hasNativeAndroidGuard() ? <T variant="small" style={{ textAlign: 'center' }}>{t('notEnforced')}</T> : null}
+      </ScrollView>
+
+      <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: bottom + 16, gap: 12 }} testID="takeover-actions">
         <Btn label={t('enterPrayer')} onPress={begin} testID="begin-khushu" icon={<MaterialCommunityIcons name="lamp" size={18} color={c.primaryForeground} />} />
 
         <Pressable testID="hold-snooze" onPressIn={pressIn} onPressOut={pressOut} accessibilityRole="button" accessibilityHint={t('holdSnooze')}
@@ -165,13 +178,7 @@ export default function TakeoverScreen() {
           <MaterialCommunityIcons name="gesture-tap-hold" size={17} color={c.textSoft} />
           <T variant="small" color={c.foreground} style={{ fontFamily: F.medium, flexShrink: 1, textAlign: 'center' }}>{holdText}</T>
         </Pressable>
-
-        {!active && !loading ? <T variant="small" style={{ textAlign: 'center' }}>{t('noWindowNote')}</T> : null}
-
-        <FadeIn delay={200} style={{ marginTop: 4 }}><ScriptureCard s={verse} testID={`scripture-${verse.id}`} /></FadeIn>
-
-        {!hasNativeAndroidGuard() ? <T variant="small" style={{ textAlign: 'center' }}>{t('notEnforced')}</T> : null}
-      </ScrollView>
+      </View>
 
       <Sheet visible={reasonOpen} onClose={() => setReasonOpen(false)} testID="reason-sheet">
         <T variant="title">{t('snoozeWhy')}</T>

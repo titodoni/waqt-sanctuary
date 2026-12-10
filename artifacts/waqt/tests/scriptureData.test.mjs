@@ -5,7 +5,7 @@ import { DHIKR, SCRIPTURE } from '../lib/scriptureData.ts';
 import { scriptureLines } from '../lib/scripture.ts';
 
 const snap = JSON.parse(readFileSync(new URL('../../../../design/copy/scripture-snapshot.json', import.meta.url), 'utf8'));
-const HADITH = new Set(['bukhari527', 'muslim482']);
+const HADITH = new Set(['muslim85c', 'muslim482']);
 const QURAN = { nisa103: ['4:103'], jumuah9: ['62:9'], muminun1: ['23:1', '23:2'] };
 const BISM = 4; // words of bismillah api.alquran.cloud prepends to 23:1
 
@@ -20,7 +20,7 @@ test('every entry has Arabic, translations, labels and editions (no empty string
     for (const v of [s.ar, s.ref, s.tr.en, s.tr.id, s.tr.ms, s.source.en, s.source.id, s.source.ms, s.source.ar, s.edition.en, s.edition.id, s.edition.ms, s.edition.ar]) {
       assert.ok(typeof v === 'string' && v.trim().length > 0, `${id} has an empty field`);
     }
-    assert.match(s.ref, /^[0-9:–]+$|^[0-9]+$/, `${id} ref must use Western digits`);
+    assert.match(s.ref, /^[0-9]+[a-z]?$|^[0-9:–]+$/, `${id} ref must use Western digits`);
     assert.equal(s.arabic, s.ar);
     assert.equal(s.meaning.ar, '');
   }
@@ -55,9 +55,39 @@ test('hadith text is a contiguous slice of the fetched edition; Malay falls back
   }
 });
 
-test('Bukhari 527 Arabic carries the narration wording "on its time"', () => {
-  const norm = (t) => t.replace(/[\u064b-\u065f\u0670]/g, '');
-  assert.ok(norm(SCRIPTURE.bukhari527.ar).includes(norm('الصلاة على وقتها')));
+const norm = (t) => t.replace(/[\u064b-\u065f\u0670]/g, '');
+
+test('Muslim 85c Arabic carries the narration wording "on its time" and English is not "early"', () => {
+  assert.ok(norm(SCRIPTURE.muslim85c.ar).includes(norm('الصلاة على وقتها')));
+  assert.match(SCRIPTURE.muslim85c.tr.en, /Prayer at its proper time/);
+  assert.doesNotMatch(SCRIPTURE.muslim85c.tr.en, /early/i);
+  assert.ok(!('bukhari527' in SCRIPTURE));
+});
+
+// Expected opening phrase of each hadith's Arabic, and the collection + API hadithnumber + printed number the ref must match.
+const EXPECT = {
+  muslim85c: { start: 'سَأَلْتُ رَسُولَ اللَّهِ', coll: 'muslim', n: 254, label: /^(Sahih Muslim|HR\. Muslim) 85c$/, ar: 'صحيح مسلم 85c' },
+  muslim482: { start: 'أَقْرَبُ مَا يَكُونُ الْعَبْدُ', coll: 'muslim', n: 1083, label: /^(Sahih Muslim|HR\. Muslim) 482$/, ar: 'صحيح مسلم 482' },
+};
+
+test('hadith ref label matches the collection and number in the snapshot URL, and Arabic starts with the expected phrase', () => {
+  for (const [id, x] of Object.entries(EXPECT)) {
+    const s = SCRIPTURE[id];
+    assert.ok(norm(s.ar).startsWith(norm(x.start)), `${id} Arabic starts with expected phrase`);
+    for (const lang of ['ar', 'en', 'id']) {
+      assert.ok(snap.hadith[id][lang].url.includes(`-${x.coll}/${x.n}.json`) || snap.hadith[id][lang].url.includes(`-${x.coll}.min.json`), `${id} ${lang} url`);
+    }
+    assert.match(s.source.en, x.label);
+    assert.match(s.source.id, x.label);
+    assert.match(s.source.ms, /^Sahih Muslim (85c|482) · English translation$/);
+    assert.equal(s.source.ar, x.ar);
+    assert.ok(snap.hadith[id].ar.edition.includes(`hadithnumber ${x.n}`), `${id} snapshot hadithnumber`);
+    // the printed number in the label must be what the API reports as arabicnumber (85c = 85.03; 482 = 482)
+    const an = /arabicnumber ([0-9.]+)/.exec(snap.hadith[id].ar.edition)?.[1];
+    const label = s.ref;
+    if (label === '85c') assert.equal(an, '85.03');
+    else assert.equal(an, label);
+  }
 });
 
 test('dhikr Arabic is a slice of Sahih Muslim 591 (ara-muslim)', () => {
