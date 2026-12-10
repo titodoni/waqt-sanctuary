@@ -6,13 +6,27 @@
 | --- | --- |
 | **App Name** | `waqt.` |
 | **Package ID** | `dev.waqt.app` |
-| **Version** | `1.0.0` (Standalone Release APK, Hermes + native Android blocker) |
-| **Git Commit** | `d649ced` (`titodoni/waqt-sanctuary` `main`) |
-| **CI Build Run** | GitHub Actions `#47968871630` (2026-12-08) |
+| **Version** | `1.3.0` (versionCode 4). Standalone release APK, Hermes + native Android guard, **arm64-v8a only** (about 47 MB; the earlier 4-ABI universal APK was 113 MB). |
+| **Git Commit** | `97102fd` (`titodoni/waqt-sanctuary` `main`), tags `v1.0.1`, `v1.1.0`, `v1.3.0` |
+| **CI Build Run** | GitHub Actions `#48458608487` (2026-12-10), result: *fill in after the run completes* |
 | **APK Download** | https://github.com/titodoni/waqt-sanctuary/releases/download/latest-apk/waqt.apk |
 | **Tester(s)** | Tito / Erwin |
-| **Device Model \& OS** | *Samsung S8 exynos* |
-| **Test Date** | 2026-12-08 |
+| **Device Model \& OS** | *fill in (previous run: Samsung S8 exynos)* |
+| **Test Date** | *fill in* |
+
+### 1a. Automated checks for this version (run by engineering, Dec 10)
+
+| Check | Result |
+| --- | --- |
+| `tsc --noEmit` | clean |
+| Unit tests (`node --test tests/*.test.mjs`) | 90 pass, 0 fail (state/timing/score, Aladhan parsing, reminder, scripture, overpass, timing stats, i18n parity) |
+| Expo web export | builds, no console errors |
+| Visual QA, web demo, 390px, EN/ID/MS/AR x dark/light | 144 screens captured. Reviewed: EN dark+light, AR dark, ID dark, MS light. Defects D1-D10 fixed and re-captured for EN/AR (`qa/QA_REPORT.md`, `qa/screens-after/`). **Not yet reviewed:** ID/MS Stats and long-string overflow |
+| Java compile (new/changed native files) | `javac` OK against android-35 `android.jar` with stubs. Gradle cannot build locally (broken NDK), CI is the real build |
+| Scripture | verbatim from named editions, independently audited (`design/copy/SCRIPTURE_AUDIT_INDEPENDENT.md`). Bukhari 527 EN gloss replaced by Sahih Muslim 85c |
+| **Not tested by engineering** | everything needing a real phone: blocker with app closed, reminder alarm, spotlight and permission flow, native overlay layout, haptics, real GPS/Overpass |
+
+> Sections A-F below are the **Dec 8 results for v1.0.0** (previous tester run). They must be re-run on v1.3.0 before submission. Section G covers what is new.
 
 ---
 
@@ -94,7 +108,7 @@ Note: Fixed in T1 (User-Agent, error handling, mirror fallback, 2km, Google Maps
 
 | ID | Screen / Component | Severity (Blocker / Major / Minor) | Steps to Reproduce | Expected vs. Actual | Status |
 | --- | --- | --- | --- | --- | --- |
-| BUG-01 | Mosques |  |  | Mosque is not listed | open |
+| BUG-01 | Mosques |  |  | Mosque is not listed | **re-test on v1.3.0** (search now includes musholla/surau, filter chips; see G8) |
 | BUG-02 |  |  |  |  |  |
 | BUG-03 |  |  |  |  |  |
 
@@ -107,4 +121,4 @@ Note: Fixed in T1 (User-Agent, error handling, mirror fallback, 2km, Google Maps
 - \[ \] **BuildGood Portal** **`/submit`** **Updated** (Code link → `https://github.com/titodoni/waqt-sanctuary`, APK download URL updated in *How judges sign in*, YouTube demo video uploaded).
 
 **Tester Sign-Off:** `______tito________________`\
-**Date:** `2026-12-08`
+**Date:** `____________`
