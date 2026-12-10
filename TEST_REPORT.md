@@ -72,6 +72,24 @@ Note: Fixed in T1 (User-Agent, error handling, mirror fallback, 2km, Google Maps
 
 ---
 
+## G. v1.3.0 additions (Dec 10), test on the real phone
+
+- \[ \] **G1. Blocker with app closed:** force-stop waqt., set the phone clock/adhan window open, open Instagram (do NOT open waqt. first). Overlay must appear. Repeat the next morning without opening waqt.
+- \[ \] **G2. At the call:** start Enter Prayer within 5 min of adhan, then at about 20 min, then after 30 min. Result lamp: gold rays, warm, then sage outline. "Started N min after the adhan" is correct. No points on the result screen.
+- \[ \] **G3. Masjid jamaah / Jumu'ah:** check in at masjid + jamaah 25 min after adhan: still "at the call" (no decay).
+- \[ \] **G4. Isha 19:00 logged 21:00:** shows "Prayed" (added later), streak keeps going.
+- \[ \] **G5. Reminder:** with waqt. force-stopped and screen off, the gentle chime notification arrives at adhan. Survives reboot. Timezone change reschedules. Toggle a prayer off in You: no reminder. Without exact-alarm permission the You tab says it may arrive a few minutes late.
+- \[ \] **G6. Stats:** new user (5 empty lamps), after 3+ prayers (week grid, closest to the call), legacy-only data, rest day. Tap a lamp: one plain line. No numbers like "index". Arabic week grid: Fajr rightmost.
+- \[ \] **G7. Verses:** AR shows Arabic only. EN/ID/MS show Arabic + that language only. Whole verse readable on the blocker pause and on the native overlay (scrolls, buttons stay visible on a small screen).
+- \[ \] **G8. Mosques:** All / Masjid / Musholla chips. Real results near you include a musholla or surau. BUG-01 should be gone.
+- \[ \] **G9. Logo:** crescent-clock mark on welcome, Now header, You, blocker pause, and the monochrome status-bar icon on the notification.
+- \[ \] **G10. Spotlight onboarding:** each permission step rings the right button, opens the right Settings page, returns and auto-advances. Restricted settings (Android 13-15) step works on a sideloaded APK.
+- \[ \] **G11. Save to device** (data export) still works (storage permissions were removed).
+- \[ \] **G12. Snooze** is 5 minutes in both the app pause and the native overlay.
+- \[ \] **G13. Native-language read:** one real speaker each for ID, MS, AR reads Now, pause, result, onboarding.
+
+---
+
 ## 3. Bug / Issue Log
 
 | ID | Screen / Component | Severity (Blocker / Major / Minor) | Steps to Reproduce | Expected vs. Actual | Status |
