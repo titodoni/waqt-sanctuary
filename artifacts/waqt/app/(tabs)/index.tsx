@@ -26,11 +26,12 @@ export default function NowScreen() {
   const [detail, setDetail] = useState<PrayerWindow | null>(null);
   const nativeGuard = hasNativeAndroidGuard();
   const [guardReady, setGuardReady] = useState(true);
+  const [guardOff, setGuardOff] = useState(false);
 
   const checkGuard = useCallback(() => {
     if (!nativeGuard) return;
     WaqtGuard.getPermissions()
-      .then((p) => setGuardReady(p.overlay && p.accessibility))
+      .then((p) => { setGuardReady(p.overlay && p.accessibility); setGuardOff(p.overlay && !p.accessibility); })
       .catch(() => {});
     WaqtGuard.consumePendingCheckin()
       .then((res) => {
@@ -293,14 +294,15 @@ export default function NowScreen() {
               testID="now-setup-blocker"
               onPress={() => {
                 haptic.tap();
-                router.push({ pathname: '/onboarding', params: { step: 'blocker' } });
+                if (guardOff && settings.onboarded) void WaqtGuard.openAccessibilitySettings();
+                else router.push({ pathname: '/onboarding', params: { step: 'blocker' } });
               }}
               style={[styles.rowCard, { borderColor: c.primary }]}
             >
               <Feather name="shield" size={18} color={c.primary} />
               <View style={{ flex: 1, gap: 2 }}>
-                <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('setupBlockerTitle')}</T>
-                <T variant="small">{t('setupBlockerSub')}</T>
+                <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t(guardOff ? 'guardOffTitle' : 'setupBlockerTitle')}</T>
+                <T variant="small">{t(guardOff ? 'guardOffSub' : 'setupBlockerSub')}</T>
               </View>
               <Feather name={isRTL ? 'chevron-left' : 'chevron-right'} size={18} color={c.primary} />
             </Card>
