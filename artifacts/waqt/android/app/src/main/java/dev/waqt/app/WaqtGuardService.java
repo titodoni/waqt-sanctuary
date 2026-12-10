@@ -46,7 +46,7 @@ public class WaqtGuardService extends Service {
         Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle(WaqtStrings.notifTitle(lang))
                 .setContentText(WaqtStrings.notifBody(lang))
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_stat_waqt)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setOngoing(true)
                 .setContentIntent(pending)

@@ -27,6 +27,8 @@ public final class WaqtPrefs {
     private static final String KEY_SNOOZE_DELTA = "snooze_count_delta";
     private static final String KEY_RECLAIMED_DELTA = "reclaimed_minutes_delta";
 
+    private static final String KEY_REMINDER_PREFIX = "reminder_enabled_";
+
     private final SharedPreferences prefs;
 
     public WaqtPrefs(Context context) {
@@ -68,6 +70,28 @@ public final class WaqtPrefs {
             ed.putLong(KEY_COMPLETED_UNTIL, 0L);
         }
         ed.apply();
+    }
+
+    public String getScheduleJson() {
+        return prefs.getString(KEY_SCHEDULE_JSON, "");
+    }
+
+    private static String reminderKey(String prayerKey) {
+        String k = prayerKey == null ? "" : prayerKey.toLowerCase(java.util.Locale.US);
+        return "jumuah".equals(k) ? "dhuhr" : k;
+    }
+
+    /** Default ON for all five prayers. Jumuah follows dhuhr. */
+    public boolean isReminderEnabled(String prayerKey) {
+        String k = reminderKey(prayerKey);
+        if (!(k.equals("fajr") || k.equals("dhuhr") || k.equals("asr") || k.equals("maghrib") || k.equals("isha"))) {
+            return false;
+        }
+        return prefs.getBoolean(KEY_REMINDER_PREFIX + k, true);
+    }
+
+    public void setReminderEnabled(String prayerKey, boolean enabled) {
+        prefs.edit().putBoolean(KEY_REMINDER_PREFIX + reminderKey(prayerKey), enabled).apply();
     }
 
     public boolean isRestMode() {

@@ -29,6 +29,14 @@ interface WaqtGuardNative {
   openOverlaySettings(): Promise<void>;
   openAccessibilitySettings(): Promise<void>;
   openBatterySettings(): Promise<void>;
+  setReminderEnabled(prayerKey: string, enabled: boolean): Promise<void>;
+  getReminderState(): Promise<ReminderState>;
+  openExactAlarmSettings(): Promise<void>;
+}
+
+export interface ReminderState {
+  enabled: Record<'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', boolean>;
+  exactAlarm: boolean;
 }
 
 const nativeModule = NativeModules.WaqtGuard as WaqtGuardNative | undefined;
@@ -68,6 +76,11 @@ export const WaqtGuard: WaqtGuardNative = nativeModule ?? {
   async openOverlaySettings() {},
   async openAccessibilitySettings() {},
   async openBatterySettings() {},
+  async setReminderEnabled() {},
+  async getReminderState() {
+    return { enabled: { fajr: true, dhuhr: true, asr: true, maghrib: true, isha: true }, exactAlarm: false };
+  },
+  async openExactAlarmSettings() {},
 };
 
 type NativeWindowInput = { dayKey: string; prayer: string; start: number; end: number };

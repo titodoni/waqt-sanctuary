@@ -119,6 +119,7 @@ public class WaqtGuardModule extends ReactContextBaseJavaModule {
                     ctx.startService(svc);
                 }
             }
+            ReminderScheduler.reschedule(ctx);
             promise.resolve(null);
         } catch (Exception e) {
             promise.reject("SYNC_ERROR", e);
@@ -326,6 +327,56 @@ public class WaqtGuardModule extends ReactContextBaseJavaModule {
             promise.resolve(null);
         } catch (Exception e) {
             promise.reject("OPEN_BATTERY_ERROR", e);
+        }
+    }
+
+    @ReactMethod
+    public void setReminderEnabled(String prayerKey, boolean enabled, Promise promise) {
+        try {
+            Context ctx = getReactApplicationContext();
+            new WaqtPrefs(ctx).setReminderEnabled(prayerKey, enabled);
+            ReminderScheduler.reschedule(ctx);
+            promise.resolve(null);
+        } catch (Exception e) {
+            promise.reject("REMINDER_ERROR", e);
+        }
+    }
+
+    @ReactMethod
+    public void getReminderState(Promise promise) {
+        try {
+            Context ctx = getReactApplicationContext();
+            WaqtPrefs prefs = new WaqtPrefs(ctx);
+            WritableMap enabled = Arguments.createMap();
+            for (String k : new String[]{"fajr", "dhuhr", "asr", "maghrib", "isha"}) {
+                enabled.putBoolean(k, prefs.isReminderEnabled(k));
+            }
+            WritableMap res = Arguments.createMap();
+            res.putMap("enabled", enabled);
+            res.putBoolean("exactAlarm", ReminderScheduler.canScheduleExact(ctx));
+            promise.resolve(res);
+        } catch (Exception e) {
+            promise.reject("REMINDER_STATE_ERROR", e);
+        }
+    }
+
+    @ReactMethod
+    public void openExactAlarmSettings(Promise promise) {
+        try {
+            Context ctx = getReactApplicationContext();
+            Intent intent;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
+                intent.setData(Uri.parse("package:" + ctx.getPackageName()));
+            } else {
+                intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                intent.setData(Uri.parse("package:" + ctx.getPackageName()));
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(intent);
+            promise.resolve(null);
+        } catch (Exception e) {
+            promise.reject("OPEN_EXACT_ALARM_ERROR", e);
         }
     }
 

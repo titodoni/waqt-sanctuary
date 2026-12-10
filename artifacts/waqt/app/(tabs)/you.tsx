@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import { Gender, useApp } from '@/context/AppContext';
 import { useColors } from '@/hooks/useColors';
 import { useLocationSync } from '@/hooks/useLocationSync';
-import { hasNativeAndroidGuard, syncNativeGuard, WaqtGuard, type WaqtGuardPermissions } from '@/lib/nativeGuard';
+import { hasNativeAndroidGuard, syncNativeGuard, WaqtGuard, type ReminderState, type WaqtGuardPermissions } from '@/lib/nativeGuard';
 import { Lang, LANG_NAMES } from '@/lib/i18n';
 import { METHODS } from '@/lib/prayer';
 import { haptic } from '@/lib/haptics';
@@ -56,8 +56,12 @@ export default function YouScreen() {
     lastSyncedAt: 0,
   });
 
+  const [reminders, setReminders] = useState<ReminderState | null>(null);
+  const REMINDER_KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
+
   const refreshPerms = useCallback(() => {
     if (!nativeGuard) return;
+    WaqtGuard.getReminderState().then(setReminders).catch(() => {});
     WaqtGuard.getPermissions().then(setPerms).catch(() => {});
   }, [nativeGuard]);
 
@@ -197,6 +201,28 @@ export default function YouScreen() {
           <SwitchRow testID="rest-mode" title={t('restMode')} note={settings.gender === 'sister' ? t('restModeNote') : t('restSisterOnly')}
             value={settings.restMode} disabled={settings.gender !== 'sister'} onChange={setRestMode} />
         </Section>
+
+        {nativeGuard && reminders ? (
+          <Section icon="bell-outline" title={t('sectionReminders')} testID="section-reminders">
+            <T variant="small">{t('remindersNote')}</T>
+            {REMINDER_KEYS.map((k) => (
+              <View key={k} style={{ minHeight: 44, justifyContent: 'center' }}>
+                <SwitchRow testID={`reminder-${k}`} title={t(k)} value={reminders.enabled[k]}
+                  onChange={(v) => {
+                    setReminders((r) => (r ? { ...r, enabled: { ...r.enabled, [k]: v } } : r));
+                    WaqtGuard.setReminderEnabled(k, v).catch(() => refreshPerms());
+                  }} />
+              </View>
+            ))}
+            {!reminders.exactAlarm ? (
+              <>
+                <T variant="small">{t('remindersInexact')}</T>
+                <Btn label={t('remindersAllowExact')} kind="ghost" testID="reminders-exact"
+                  onPress={() => { WaqtGuard.openExactAlarmSettings().catch(() => {}); }} style={{ minHeight: 46 }} />
+              </>
+            ) : null}
+          </Section>
+        ) : null}
 
         <Section icon="compass-outline" title={t('sectionSetup')} testID="section-setup">
           <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('nameOptional')}</T>

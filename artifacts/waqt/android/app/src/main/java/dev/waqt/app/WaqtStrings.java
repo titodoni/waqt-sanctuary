@@ -214,4 +214,33 @@ public final class WaqtStrings {
             default: return "Checks only selected app opens during prayer windows.";
         }
     }
+
+    // NEEDS NATIVE-SPEAKER REVIEW (id/ms/ar).
+    public static String reminderTitle(String lang, String key) {
+        String n = prayerName(lang, key);
+        switch (normLang(lang)) {
+            case "id": return "Waktu " + n + " telah tiba";
+            case "ms": return "Waktu " + n + " telah masuk";
+            case "ar": return "دخل وقت " + n;
+            default: return n + " has begun";
+        }
+    }
+
+    public static String reminderBody(String lang) {
+        switch (normLang(lang)) {
+            case "id": return "Sejenak tenang, saat kamu siap.";
+            case "ms": return "Satu detik tenang, apabila anda bersedia.";
+            case "ar": return "لحظة هدوء متى ما كنت مستعدًا.";
+            default: return "A quiet moment when you're ready.";
+        }
+    }
+
+    public static String reminderChannelName(String lang) {
+        switch (normLang(lang)) {
+            case "id": return "Pengingat lembut waktu salat";
+            case "ms": return "Peringatan lembut waktu solat";
+            case "ar": return "تذكير لطيف بوقت الصلاة";
+            default: return "Gentle prayer-time reminder";
+        }
+    }
 }
