@@ -13,7 +13,7 @@ import { PRAYER_ICON } from '@/components/prayer';
 
 export default function StatsScreen() {
   const c = useColors();
-  const { t, settings, records, rest, focusLog } = useApp();
+  const { t, tp, settings, records, rest, focusLog } = useApp();
   const { top, bottom } = useWebInsets();
   const now = useNow(60000);
   const hour = Math.floor(now / 3600000);
@@ -121,7 +121,7 @@ export default function StatsScreen() {
                 </View>
                 <View style={{ flex: 1, gap: 12, minWidth: 130 }}>
                   <View>
-                    <T variant="title">{t('streak', { n: s.streak })}</T>
+                    <T variant="title">{tp('streak', s.streak, { n: s.streak })}</T>
                     <T variant="small">{t('streakNote')}</T>
                   </View>
                   <T variant="small" color={c.foreground} style={{ fontVariant: ['tabular-nums'] }}>{s.onTimeCount} / {s.eligible}</T>

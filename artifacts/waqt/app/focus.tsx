@@ -20,7 +20,7 @@ type Place = 'home' | 'masjid' | null;
 
 export default function FocusScreen() {
   const c = useColors();
-  const { t, focus, settings, endFocus, logFocus, saveRecord, getRecord, addNote, isRTL } = useApp();
+  const { t, tp, focus, settings, endFocus, logFocus, saveRecord, getRecord, addNote, isRTL } = useApp();
   const { top, bottom } = useWebInsets();
   const { width, height } = useWindowDimensions();
   const now = useNow(500);
@@ -185,7 +185,7 @@ export default function FocusScreen() {
             ) : (
               <T variant="small" style={{ textAlign: 'center' }}>{t('outsideWindow')}</T>
             )}
-            {final && final.delayMin != null ? <T variant="small" color={c.mutedForeground} style={{ textAlign: 'center' }}>{t('startedAfter', { m: Math.round(final.delayMin) })}</T> : null}
+            {final && final.delayMin != null ? <T variant="small" color={c.mutedForeground} style={{ textAlign: 'center' }}>{tp('startedAfter', Math.round(final.delayMin), { m: Math.round(final.delayMin) })}</T> : null}
             {final?.updated ? <T variant="small" color={c.sage} style={{ textAlign: 'center' }}>{t('checkInUpdated')}</T> : null}
 
             <Card style={{ gap: 12 }}>

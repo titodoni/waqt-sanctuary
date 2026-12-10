@@ -12,8 +12,24 @@ public final class WaqtStrings {
         return "en";
     }
 
+    /** Arabic plural selection: zero, one, two, few (3-10), many (11-99), other. */
+    static String arPlural(int n, String zero, String one, String two, String few, String many, String other) {
+        int c = n % 100;
+        if (n == 0 && zero != null) return zero;
+        if (n == 1) return one;
+        if (n == 2) return two;
+        if (c >= 3 && c <= 10) return few;
+        if (c >= 11) return many;
+        return other;
+    }
+
     public static boolean isRtl(String lang) {
         return "ar".equals(lang);
+    }
+
+    private static boolean isKnownPrayer(String key) {
+        String k = key != null ? key.toLowerCase(Locale.US) : "";
+        return k.equals("fajr") || k.equals("dhuhr") || k.equals("asr") || k.equals("maghrib") || k.equals("isha");
     }
 
     public static String prayerName(String lang, String key) {
@@ -65,9 +81,9 @@ public final class WaqtStrings {
 
     public static String badge(String lang, boolean khushu) {
         switch (normLang(lang)) {
-            case "id": return khushu ? "KHUSYUK · WAKTUNYA SALAT" : "WAQT · WAKTU SALAT";
-            case "ms": return khushu ? "KHUSYUK · MASA UNTUK SOLAT" : "WAQT · WAKTU SOLAT";
-            case "ar": return khushu ? "خشوع · وقت الصلاة" : "وقت · حان وقت الصلاة";
+            case "id": return khushu ? "KHUSYUK · WAKTU SALAT" : "WAQT · WAKTU SALAT";
+            case "ms": return khushu ? "KHUSYUK · WAKTU SOLAT" : "WAQT · WAKTU SOLAT";
+            case "ar": return khushu ? "الخشوع · وقت الصلاة" : "حان وقت الصلاة";
             default: return khushu ? "KHUSHU · TIME TO PRAY" : "WAQT · PRAYER TIME";
         }
     }
@@ -76,20 +92,20 @@ public final class WaqtStrings {
         switch (normLang(lang)) {
             case "id":
                 return khushu
-                        ? "Tetap tenang bersama salatmu. Membuka aplikasi hiburan akan memunculkan pengingat ini lagi."
-                        : "Jeda sejenak dari layar. Pilih durasi fokus lalu mulai salatmu.";
+                        ? "Tetaplah tenang bersama salatmu. Kalau kamu membuka aplikasi hiburan, pengingat ini muncul lagi."
+                        : "Rehat sejenak dari layar. Pilih durasi fokus, lalu mulai salat.";
             case "ms":
                 return khushu
                         ? "Kekal tenang dengan solat anda. Membuka aplikasi sosial akan memaparkan peringatan ini semula."
                         : "Rehat seketika daripada skrin. Pilih tempoh fokus dan mulakan solat anda.";
             case "ar":
                 return khushu
-                        ? "ابقَ مع صلاتك بهدوء. العودة إلى التطبيقات ستعيد هذا التذكير."
-                        : "توقّف لحظة عن التصفح. اختر مدة التركيز ثم ابدأ صلاتك.";
+                        ? "هذه لحظة للصلاة بهدوء. إذا فُتح أحد التطبيقات التي اخترتها يعود هذا التذكير."
+                        : "وقفة قصيرة عن التصفّح. اختيار المدة التي تحتاجها، ثم الصلاة.";
             default:
                 return khushu
-                        ? "Stay with your prayer. Returning to social apps brings this reminder back."
-                        : "Pause your feed. Choose your focus length and step into prayer.";
+                        ? "Stay with your prayer. If you open a chosen app, this reminder returns."
+                        : "Pause your feed. Pick how long you need, then pray.";
         }
     }
 
@@ -97,7 +113,7 @@ public final class WaqtStrings {
         switch (normLang(lang)) {
             case "id": return khushu ? "QS. Al-Mu'minun · 23:1–2" : "QS. An-Nisa' · 4:103";
             case "ms": return khushu ? "Surah Al-Mu'minun · 23:1–2" : "Surah An-Nisa' · 4:103";
-            case "ar": return khushu ? "سورة المؤمنون · ٢٣:١–٢" : "سورة النساء · ٤:١٠٣";
+            case "ar": return khushu ? "سورة المؤمنون · \u206623:1–2\u2069" : "سورة النساء · \u20664:103\u2069";
             default: return khushu ? "Surah Al-Mu'minun · 23:1–2" : "Surah An-Nisa' · 4:103";
         }
     }
@@ -127,10 +143,10 @@ public final class WaqtStrings {
 
     public static String durationLabel(String lang) {
         switch (normLang(lang)) {
-            case "id": return "Durasi khusyuk";
+            case "id": return "Durasi fokus";
             case "ms": return "Tempoh khusyuk";
-            case "ar": return "مدة الخشوع";
-            default: return "Khushu length";
+            case "ar": return "كم من الوقت؟";
+            default: return "How long?";
         }
     }
 
@@ -139,15 +155,15 @@ public final class WaqtStrings {
             case "id": return mins + " mnt";
             case "ms": return mins + " min";
             case "ar": return mins + " د";
-            default: return mins + "m";
+            default: return mins + " min";
         }
     }
 
     public static String enterPrayerBtn(String lang, int mins) {
         switch (normLang(lang)) {
-            case "id": return "Masuk Salat (" + mins + " mnt)";
-            case "ms": return "Masuk Solat (" + mins + " min)";
-            case "ar": return "ادخل الصلاة (" + mins + " د)";
+            case "id": return "Mulai Salat (" + mins + " mnt)";
+            case "ms": return "Mulakan Solat (" + mins + " min)";
+            case "ar": return "بدء الصلاة · " + mins + " د";
             default: return "Enter Prayer (" + mins + " min)";
         }
     }
@@ -156,82 +172,92 @@ public final class WaqtStrings {
         switch (normLang(lang)) {
             case "id": return "+5 mnt";
             case "ms": return "+5 min";
-            case "ar": return "+٥ د";
+            case "ar": return "\u200E+5 د";
             default: return "+5 min";
         }
     }
 
     public static String finishedBtn(String lang) {
         switch (normLang(lang)) {
-            case "id": return "Saya sudah selesai · Check-in";
-            case "ms": return "Saya sudah selesai · Daftar masuk";
-            case "ar": return "لقد انتهيت · تسجيل الصلاة";
-            default: return "I have finished · Check in";
+            case "id": return "Sudah salat · Catat";
+            case "ms": return "Sudah solat · Catat";
+            case "ar": return "صلّيت";
+            default: return "I’ve prayed";
         }
     }
 
     public static String holdSnoozeBtn(String lang) {
         switch (normLang(lang)) {
-            case "id": return "Tahan 5 dtk untuk tunda (5 mnt)";
+            case "id": return "Tahan 5 detik untuk menunda (5 mnt)";
             case "ms": return "Tahan 5 saat untuk tangguh (5 min)";
-            case "ar": return "اضغط ٥ ثوانٍ للتأجيل (٥ د)";
-            default: return "Hold 5s to Snooze (5 min)";
+            case "ar": return "ضغط مطوّل 5 ثوانٍ لتأجيل 5 دقائق";
+            default: return "Hold 5 seconds to snooze";
         }
     }
 
     public static String keepHoldingBtn(String lang, double remSec) {
         switch (normLang(lang)) {
-            case "id": return String.format(Locale.US, "Terus tahan (%.1f dtk)...", remSec);
-            case "ms": return String.format(Locale.US, "Terus tahan (%.1f s)...", remSec);
-            case "ar": return String.format(Locale.US, "واصل الضغط (%.1f ث)...", remSec);
-            default: return String.format(Locale.US, "Keep holding (%.1fs)...", remSec);
+            case "id": return String.format(Locale.US, "Tahan terus (%.1f dtk)...", remSec);
+            case "ms": return String.format(Locale.US, "Terus menahan (%.1f s)...", remSec);
+            case "ar": return String.format(Locale.US, "استمرار الضغط · %.1f ث", remSec);
+            default: return String.format(Locale.US, "Keep holding (%.1fs)", remSec);
         }
     }
 
     public static String testToast(String lang, int seconds) {
         switch (normLang(lang)) {
-            case "id": return "Jeda salat dimulai dalam " + seconds + " dtk. Buka Instagram atau TikTok.";
+            case "id": return "Jeda salat mulai " + seconds + " detik lagi. Buka Instagram atau TikTok.";
             case "ms": return "Jeda solat bermula dalam " + seconds + " saat. Buka Instagram atau TikTok.";
-            case "ar": return "يبدأ التذكير خلال " + seconds + " ثوانٍ. افتح Instagram أو TikTok.";
-            default: return "Prayer pause starts in " + seconds + "s. Open Instagram or TikTok.";
+            case "ar": return arPlural(seconds,
+                    "تبدأ وقفة الصلاة خلال " + seconds + " ثانية. يمكنك فتح Instagram أو TikTok.", "تبدأ وقفة الصلاة خلال ثانية. يمكنك فتح Instagram أو TikTok.", "تبدأ وقفة الصلاة خلال ثانيتين. يمكنك فتح Instagram أو TikTok.",
+                    "تبدأ وقفة الصلاة خلال " + seconds + " ثوانٍ. يمكنك فتح Instagram أو TikTok.", "تبدأ وقفة الصلاة خلال " + seconds + " ثانية. يمكنك فتح Instagram أو TikTok.", "تبدأ وقفة الصلاة خلال " + seconds + " ثانية. يمكنك فتح Instagram أو TikTok.");
+            default: return "The prayer pause starts in " + seconds + " seconds. Open Instagram or TikTok.";
         }
     }
 
     public static String notifTitle(String lang) {
         switch (normLang(lang)) {
-            case "id": return "Penjaga Salat waqt. aktif";
+            case "id": return "waqt. Prayer Guard aktif";
             case "ms": return "Penjaga Solat waqt. aktif";
-            case "ar": return "حارس الصلاة waqt. نشط";
-            default: return "waqt. Prayer Guard active";
+            case "ar": return "\u2066waqt. Prayer Guard\u2069 يعمل";
+            default: return "waqt. Prayer Guard is on";
         }
     }
 
     public static String notifBody(String lang) {
         switch (normLang(lang)) {
-            case "id": return "Hanya memeriksa aplikasi pilihan saat waktu salat.";
+            case "id": return "Hanya melihat aplikasi pilihanmu yang dibuka saat waktu salat.";
             case "ms": return "Hanya menyemak aplikasi pilihan semasa waktu solat.";
-            case "ar": return "يتحقق فقط من التطبيقات المختارة أثناء وقت الصلاة.";
-            default: return "Checks only selected app opens during prayer windows.";
+            case "ar": return "يتحقق فقط من فتح التطبيقات التي اخترتها، وقت الصلاة.";
+            default: return "Only checks if a chosen app opens, during prayer windows.";
         }
     }
 
     // NEEDS NATIVE-SPEAKER REVIEW (id/ms/ar).
     public static String reminderTitle(String lang, String key) {
+        if (!isKnownPrayer(key)) {
+            switch (normLang(lang)) {
+                case "id": return "Waktu salat sudah masuk";
+                case "ms": return "Masuk waktu solat";
+                case "ar": return "حان وقت الصلاة";
+                default: return "It’s time to pray";
+            }
+        }
         String n = prayerName(lang, key);
         switch (normLang(lang)) {
-            case "id": return "Waktu " + n + " telah tiba";
-            case "ms": return "Waktu " + n + " telah masuk";
-            case "ar": return "دخل وقت " + n;
-            default: return n + " has begun";
+            case "id": return "Waktu " + n + " sudah masuk";
+            case "ms": return "Masuk waktu " + n;
+            case "ar": return "حان وقت " + n;
+            default: return "It’s time for " + n;
         }
     }
 
     public static String reminderBody(String lang) {
         switch (normLang(lang)) {
-            case "id": return "Sejenak tenang, saat kamu siap.";
-            case "ms": return "Satu detik tenang, apabila anda bersedia.";
-            case "ar": return "لحظة هدوء متى ما كنت مستعدًا.";
-            default: return "A quiet moment when you're ready.";
+            case "id": return "Tenangkan diri sebentar, kalau kamu sudah siap.";
+            case "ms": return "Sejenak tenang, bila anda sedia.";
+            case "ar": return "لحظة هدوء متى تيسّر لك.";
+            default: return "Take a quiet moment when you’re ready.";
         }
     }
 
@@ -239,8 +265,8 @@ public final class WaqtStrings {
         switch (normLang(lang)) {
             case "id": return "Pengingat lembut waktu salat";
             case "ms": return "Peringatan lembut waktu solat";
-            case "ar": return "تذكير لطيف بوقت الصلاة";
-            default: return "Gentle prayer-time reminder";
+            case "ar": return "تذكيرات الصلاة";
+            default: return "Prayer reminders";
         }
     }
 }

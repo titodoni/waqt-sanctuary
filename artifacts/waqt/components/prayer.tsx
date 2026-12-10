@@ -301,7 +301,7 @@ export function MosqueSheet({
   syncingLocation?: boolean;
 }) {
   const c = useColors();
-  const { t, settings } = useApp();
+  const { t, tp, settings } = useApp();
   const [radius, setRadius] = useState<500 | 1000 | 2000>(1000);
   const { lat, lng, source } = settings.location;
   const q = useQuery({
@@ -376,7 +376,7 @@ export function MosqueSheet({
             <View key={m.id} style={[styles.mosqueRow, { borderColor: c.border }]} testID={`mosque-${m.id}`}>
               <View style={{ flex: 1, gap: 2 }}>
                 <T numberOfLines={1} style={{ fontFamily: F.medium }}>{m.name ?? t('unnamedMosque')}</T>
-                <T variant="small">{Math.round(m.distance)} m · {t('walkApprox', { m: m.walkMin })}</T>
+                <T variant="small">{Math.round(m.distance)} m · {tp('walkApprox', m.walkMin, { m: m.walkMin })}</T>
               </View>
               <Pressable testID={`mosque-directions-${m.id}`} onPress={() => openDirections(m.lat, m.lng)} style={[styles.walkBtn, { backgroundColor: c.primarySoft }]}>
                 <MaterialCommunityIcons name="walk" size={16} color={c.primary} />

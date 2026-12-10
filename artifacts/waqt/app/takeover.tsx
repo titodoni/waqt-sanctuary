@@ -8,6 +8,7 @@ import { isFridayFor, usePrayerTimes } from '@/hooks/usePrayerTimes';
 import { formatCountdown } from '@/lib/prayer';
 import { SCRIPTURE } from '@/lib/i18n';
 import { haptic } from '@/lib/haptics';
+import { hasNativeAndroidGuard } from '@/lib/nativeGuard';
 import { Btn, Chip, F, FadeIn, ND, ScriptureCard, Sheet, Skeleton, T, useWebInsets } from '@/components/ui';
 import { AmbientGlow, PRAYER_ICON, useSky } from '@/components/prayer';
 
@@ -163,7 +164,7 @@ export default function TakeoverScreen() {
           {scripture.map((s, i) => <FadeIn key={s.id} delay={200 + i * 140}><ScriptureCard s={s} testID={`scripture-${s.id}`} /></FadeIn>)}
         </View>
 
-        <T variant="small" style={{ textAlign: 'center', fontSize: 11 }}>{t('notEnforced')}</T>
+        {!hasNativeAndroidGuard() ? <T variant="small" style={{ textAlign: 'center', fontSize: 11 }}>{t('notEnforced')}</T> : null}
       </ScrollView>
 
       <Sheet visible={reasonOpen} onClose={() => setReasonOpen(false)} testID="reason-sheet">

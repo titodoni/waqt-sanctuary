@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { JAKARTA, PrayerKey } from '@/lib/prayer';
-import { Lang, makeT, TFn } from '@/lib/i18n';
+import { Lang, makeT, makeTp, TFn, TpFn } from '@/lib/i18n';
 import { dedupeRecords, migrateRecords, mergePersistedSettings, normalizeRest, toggleRest, upsertRecord } from '@/lib/state';
 
 export type Gender = 'brother' | 'sister' | 'skip';
@@ -94,6 +94,7 @@ function defaults(): Persisted {
 
 interface Ctx extends Persisted {
   t: TFn;
+  tp: TpFn;
   isRTL: boolean;
   devTools: DevToolsState;
   updateDevTools: (p: Partial<DevToolsState>) => void;
@@ -199,6 +200,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return {
       ...state,
       t: makeT(lang),
+      tp: makeTp(lang),
       isRTL: lang === 'ar',
       devTools,
       updateDevTools,
