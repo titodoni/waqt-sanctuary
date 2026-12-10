@@ -5,6 +5,25 @@ export interface Mosque {
   lng: number;
   distance: number;
   walkMin: number;
+  kind: PlaceKind;
+  tags: Record<string, string>;
+}
+
+export type PlaceKind = 'masjid' | 'musholla';
+
+const NAME_KEYS = ['name', 'alt_name', 'name:id', 'name:ms'] as const;
+const PLACE_NAME_RE = 'masjid|mesjid|musholla|mushola|musala|musalla|mushalla|surau|langgar|mosque|prayer room|مسجد|مصلى';
+const MUSHOLLA_RE = /musholla|mushola|musala|musalla|mushalla|surau|langgar|prayer[ _]room|مصلى|مصلّى/i;
+
+/** Musholla/surau/prayer room by tags or name; everything else is a masjid. Pure. */
+export function classifyPlaceKind(tags: Record<string, string> | null | undefined): PlaceKind {
+  const t = tags ?? {};
+  if (t.amenity === 'prayer_room' || t.room === 'prayer' || t.building === 'musalla' || t.building === 'prayer_room') return 'musholla';
+  for (const k of NAME_KEYS) {
+    const v = t[k];
+    if (v && MUSHOLLA_RE.test(v)) return 'musholla';
+  }
+  return 'masjid';
 }
 
 export const OVERPASS_ENDPOINTS = [
@@ -25,11 +44,21 @@ export function haversine(a: { lat: number; lng: number }, b: { lat: number; lng
 }
 
 export function buildOverpassQuery(lat: number, lng: number, radius: number): string {
+  const around = `nwr(around:${radius},${lat},${lng})`;
+  // Name matches only count on elements that carry an amenity or building tag. That keeps streets,
+  // routes and boundaries out and limits the cost of the regex scan in dense cities.
+  const nameLines = NAME_KEYS.flatMap((k) => [
+    `  ${around}["${k}"~"${PLACE_NAME_RE}",i]["amenity"];`,
+    `  ${around}["${k}"~"${PLACE_NAME_RE}",i]["building"];`,
+  ]).join('\n');
   return `[out:json][timeout:15];
 (
-  nwr(around:${radius},${lat},${lng})["amenity"="place_of_worship"]["religion"="muslim"];
-  nwr(around:${radius},${lat},${lng})["building"="mosque"];
-  nwr(around:${radius},${lat},${lng})["amenity"="place_of_worship"]["name"~"masjid|musholla|mushola|musala|musalla|surau|langgar|mosque",i];
+  ${around}["amenity"="place_of_worship"]["religion"="muslim"];
+  ${around}["amenity"="prayer_room"];
+  ${around}["building"="mosque"];
+  ${around}["building"~"^(musalla|prayer_room)$"];
+  ${around}["room"="prayer"];
+${nameLines}
 );
 out center tags;`;
 }
@@ -68,7 +97,8 @@ export function parseOverpassMosques(json: unknown, lat: number, lng: number): M
     const distance = haversine({ lat, lng }, { lat: plat, lng: plng });
     // ~80 m/min relaxed pace, x1.3 for street detours. Approximate only.
     const walkMin = Math.max(1, Math.ceil((distance * 1.3) / 80));
-    list.push({ id, name: el.tags?.name ?? null, lat: plat, lng: plng, distance, walkMin });
+    const tags = el.tags ?? {};
+    list.push({ id, name: tags.name ?? null, lat: plat, lng: plng, distance, walkMin, kind: classifyPlaceKind(tags), tags });
   }
   return list.sort((a, b) => a.distance - b.distance);
 }

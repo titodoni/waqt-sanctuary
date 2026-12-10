@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useColors } from '@/hooks/useColors';
 import { useApp, PrayerRecord } from '@/context/AppContext';
 import { useHeading } from '@/hooks/useHeading';
+import type { PlaceKind } from '@/lib/overpass';
 import { clockTime, fetchMosques, kmToMakkah, METHODS, PRAYERS, PrayerKey, PrayerWindow, qiblaBearing, Schedule } from '@/lib/prayer';
 import { Btn, Chip, F, ND, Sheet, Skeleton, SwitchRow, T } from '@/components/ui';
 import { haptic } from '@/lib/haptics';
@@ -303,6 +304,7 @@ export function MosqueSheet({
   const c = useColors();
   const { t, tp, settings } = useApp();
   const [radius, setRadius] = useState<500 | 1000 | 2000>(1000);
+  const [kindFilter, setKindFilter] = useState<'all' | PlaceKind>('all');
   const { lat, lng, source } = settings.location;
   const q = useQuery({
     queryKey: ['mosques', lat.toFixed(4), lng.toFixed(4), radius],
@@ -311,6 +313,9 @@ export function MosqueSheet({
     staleTime: 30 * 60000,
     retry: 1,
   });
+
+  const allPlaces = q.data ?? [];
+  const places = kindFilter === 'all' ? allPlaces : allPlaces.filter((m) => m.kind === kindFilter);
 
   const openDirections = (mlat: number, mlng: number) => {
     haptic.soft();
@@ -350,6 +355,20 @@ export function MosqueSheet({
         <Chip label="1 km" active={radius === 1000} onPress={() => setRadius(1000)} testID="radius-1000" />
         <Chip label="2 km" active={radius === 2000} onPress={() => setRadius(2000)} testID="radius-2000" />
       </View>
+      <View style={[styles.rowGap, { flexWrap: 'wrap', gap: 8 }]} testID="mosque-kind-filter">
+        {([['all', 'mosqueFilterAll'], ['masjid', 'mosqueFilterMasjid'], ['musholla', 'mosqueFilterMusholla']] as const).map(([k, label]) => (
+          <Pressable
+            key={k}
+            testID={`mosque-filter-${k}`}
+            accessibilityRole="button"
+            accessibilityState={{ selected: kindFilter === k }}
+            onPress={() => { haptic.tap(); setKindFilter(k); }}
+            style={[styles.kindChip, { backgroundColor: kindFilter === k ? c.primary : c.secondary, borderColor: kindFilter === k ? c.primary : c.border }]}
+          >
+            <T variant="small" color={kindFilter === k ? c.primaryForeground : c.secondaryForeground} style={{ fontFamily: F.medium }}>{t(label)}</T>
+          </Pressable>
+        ))}
+      </View>
       {q.isLoading ? (
         <View style={{ gap: 10 }}>{[0, 1, 2].map((i) => <Skeleton key={i} h={62} />)}</View>
       ) : q.isError ? (
@@ -360,10 +379,10 @@ export function MosqueSheet({
             <Chip label={t('openGoogleMaps')} active={false} onPress={openGoogleMapsSearch} testID="mosque-open-gmaps-error" />
           </View>
         </View>
-      ) : (q.data ?? []).length === 0 ? (
+      ) : places.length === 0 ? (
         <View style={[styles.empty, { borderColor: c.border }]}>
           <MaterialCommunityIcons name="map-search-outline" size={26} color={c.mutedForeground} />
-          <T variant="small" style={{ textAlign: 'center' }}>{t('mosqueEmpty', { r: radius })}</T>
+          <T variant="small" style={{ textAlign: 'center' }}>{t(kindFilter === 'masjid' ? 'mosqueEmptyMasjid' : kindFilter === 'musholla' ? 'mosqueEmptyMusholla' : 'mosqueEmpty', { r: radius })}</T>
           <View style={[styles.rowGap, { flexWrap: 'wrap', justifyContent: 'center' }]}>
             {radius === 500 ? <Chip label="1 km" active onPress={() => setRadius(1000)} testID="mosque-widen" /> : null}
             {radius === 1000 ? <Chip label="2 km" active onPress={() => setRadius(2000)} testID="mosque-widen-2km" /> : null}
@@ -372,10 +391,14 @@ export function MosqueSheet({
         </View>
       ) : (
         <View style={{ gap: 10 }}>
-          {(q.data ?? []).slice(0, 25).map((m) => (
+          {places.slice(0, 25).map((m) => (
             <View key={m.id} style={[styles.mosqueRow, { borderColor: c.border }]} testID={`mosque-${m.id}`}>
+              <View style={[styles.iconWell, { backgroundColor: c.primarySoft }]}>
+                <MaterialCommunityIcons name={m.kind === 'musholla' ? 'home-heart' : 'mosque'} size={22} color={c.primary} />
+              </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <T numberOfLines={1} style={{ fontFamily: F.medium }}>{m.name ?? t('unnamedMosque')}</T>
+                <T variant="small" color={c.primary}>{t(m.kind === 'musholla' ? 'kindMusholla' : 'kindMasjid')}</T>
                 <T variant="small">{Math.round(m.distance)} m · {tp('walkApprox', m.walkMin, { m: m.walkMin })}</T>
               </View>
               <Pressable testID={`mosque-directions-${m.id}`} onPress={() => openDirections(m.lat, m.lng)} style={[styles.walkBtn, { backgroundColor: c.primarySoft }]}>
@@ -506,7 +529,8 @@ const styles = StyleSheet.create({
   statusPill: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9, alignSelf: 'flex-start' },
   dot: { width: 7, height: 7, borderRadius: 4 },
   empty: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 18, padding: 22, alignItems: 'center', gap: 10 },
+  kindChip: { minHeight: 44, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   mosqueRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 10 },
-  walkBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
+  walkBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, minHeight: 44, borderRadius: 999 },
   pointer: { position: 'absolute', top: 0, width: 0, height: 0, borderLeftWidth: 8, borderRightWidth: 8, borderBottomWidth: 12, borderLeftColor: 'transparent', borderRightColor: 'transparent' },
 });
