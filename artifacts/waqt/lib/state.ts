@@ -72,6 +72,33 @@ export function classifyTiming(a: {
   return { delayMin: d, timing: d <= firstCap ? 'first' : 'onTime', timingFactor: factor };
 }
 
+export interface PrayerScore {
+  points: number;
+  base: number; // 10 x timingFactor
+  jamaahMultiplier: number; // 1 or 2.7 (waqt.'s own weighting)
+  placeBonus: number; // 0 or 15, only when timingFactor > 0
+}
+
+/**
+ * Optional score detail. points = 10 x timingFactor x (jamaah ? 2.7 : 1) + placeBonus.
+ * Place bonus (+15) is the place suited to the user (brother: masjid, sister: home) and
+ * only applies when the prayer earned timing credit (factor > 0). Rounded to 1 decimal.
+ */
+export function scorePrayer(a: {
+  timingFactor: number;
+  congregation: 'solo' | 'jamaah' | null;
+  place: 'home' | 'masjid' | null;
+  gender: 'brother' | 'sister' | string;
+}): PrayerScore {
+  const f = Math.max(0, Math.min(1, a.timingFactor));
+  const jamaahMultiplier = a.congregation === 'jamaah' ? 2.7 : 1;
+  const suited = (a.gender === 'brother' && a.place === 'masjid') || (a.gender === 'sister' && a.place === 'home');
+  const placeBonus = f > 0 && suited ? 15 : 0;
+  const base = 10 * f;
+  const points = f > 0 ? Math.round((base * jamaahMultiplier + placeBonus) * 10) / 10 : 0;
+  return { points, base, jamaahMultiplier, placeBonus };
+}
+
 /** Shift a YYYY-MM-DD key by whole days, independent of device timezone. */
 export function shiftDayKey(key: string, days: number): string {
   const [y, m, d] = key.split('-').map(Number);

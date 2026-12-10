@@ -10,7 +10,7 @@ import { formatCountdown } from '@/lib/prayer';
 import { DHIKR, SCRIPTURE } from '@/lib/i18n';
 import { haptic } from '@/lib/haptics';
 import { Btn, Card, F, FadeIn, ND, ScriptureCard, Segmented, T, useWebInsets } from '@/components/ui';
-import { classifyTiming } from '@/lib/state';
+import { classifyTiming, scorePrayer } from '@/lib/state';
 import { Lantern, QiblaCompass } from '@/components/prayer';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 
@@ -31,7 +31,7 @@ export default function FocusScreen() {
   const [existing, setExisting] = useState<PrayerRecord | undefined>(undefined);
   const [cong, setCong] = useState<Cong>(null);
   const [place, setPlace] = useState<Place>(null);
-  const [final, setFinal] = useState<{ onTime: boolean; firstCall: boolean; updated: boolean; points: number } | null>(null);
+  const [final, setFinal] = useState<{ onTime: boolean; firstCall: boolean; updated: boolean; points: number; delayMin: number | null } | null>(null);
   const [minutes, setMinutes] = useState(0);
   const [note, setNote] = useState('');
   const [noteSaved, setNoteSaved] = useState(false);
@@ -67,26 +67,22 @@ export default function FocusScreen() {
   const finalize = () => {
     if (!sess?.prayer || !sess.dayKey || sess.windowStart == null || sess.windowEnd == null) return;
     const at = completedAtRef.current ?? Date.now();
-    // Timing is classified once from startedAt (credited on completion) and never recomputed.
+    // Timing is classified once and stored. A re-check-in keeps the stored factor and only
+    // re-scores congregation/place (upsertRecord ignores new timing fields).
     const fresh = classifyTiming({
       adhan: sess.windowStart, windowEnd: sess.windowEnd, startedAt: sess.startedAt,
       congregation: cong, place, jumuah: sess.jumuah || undefined,
     });
+    const factor = existing ? (existing.timingFactor ?? (existing.onTime ? 1 : 0)) : fresh.timingFactor;
     const onTime = existing ? existing.onTime : fresh.timing !== 'late';
-    let points = 0;
-    if (onTime) {
-      points = 10 * (cong === 'jamaah' ? 2.7 : 1);
-      if (settings.gender === 'brother' && place === 'masjid') points += 15;
-      if (settings.gender === 'sister' && place === 'home') points += 15;
-      points = Math.round(points * 10) / 10;
-    }
+    const points = scorePrayer({ timingFactor: factor, congregation: cong, place, gender: settings.gender }).points;
     const res = saveRecord({
       id: `${sess.dayKey}:${sess.prayer}`, dayKey: sess.dayKey, prayer: sess.prayer, completedAt: at, onTime,
       congregation: cong, place, points, jumuah: sess.jumuah || undefined, startedAt: sess.startedAt,
       delayMin: fresh.delayMin, timing: fresh.timing, timingFactor: fresh.timingFactor, engineVersion: 2,
     });
     const firstCall = existing ? existing.timing === 'first' : fresh.timing === 'first';
-    setFinal({ onTime, firstCall, updated: res === 'updated', points: onTime ? points : 0 });
+    setFinal({ onTime, firstCall, updated: res === 'updated', points: onTime ? points : 0, delayMin: existing ? (existing.delayMin ?? null) : fresh.delayMin });
     setPhase('result');
     haptic.success();
   };
@@ -189,6 +185,7 @@ export default function FocusScreen() {
             ) : (
               <T variant="small" style={{ textAlign: 'center' }}>{t('outsideWindow')}</T>
             )}
+            {final && final.delayMin != null ? <T variant="small" color={c.mutedForeground} style={{ textAlign: 'center' }}>{t('startedAfter', { m: Math.round(final.delayMin) })}</T> : null}
             {final?.updated ? <T variant="small" color={c.sage} style={{ textAlign: 'center' }}>{t('checkInUpdated')}</T> : null}
 
             <Card style={{ gap: 12 }}>

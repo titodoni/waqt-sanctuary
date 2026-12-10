@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dedupeFocusLog, dedupeRecords, filterPendingNativeWindows, mergePersistedSettings, normalizeRest, overlapsRest, selectActiveWindow, buildMultiDayWindows, callMinutesLeft, toggleRest, upsertRecord, classifyTiming, migrateRecords, recordKind, isAtTheCall, shiftDayKey, computeStreak } from '../lib/state.ts';
+import { dedupeFocusLog, dedupeRecords, filterPendingNativeWindows, mergePersistedSettings, normalizeRest, overlapsRest, selectActiveWindow, buildMultiDayWindows, callMinutesLeft, scorePrayer, toggleRest, upsertRecord, classifyTiming, migrateRecords, recordKind, isAtTheCall, shiftDayKey, computeStreak } from '../lib/state.ts';
 import { buildOverpassQuery, parseOverpassMosques } from '../lib/overpass.ts';
 import { inferMethodForCoords } from '../lib/cities.ts';
 
@@ -269,4 +269,17 @@ test('buildMultiDayWindows skips windows with unknown times', () => {
   const w = buildMultiDayWindows([d]);
   assert.equal(w.some((x) => x.prayer === 'dhuhr'), false);
   assert.equal(w.some((x) => x.prayer === 'asr'), true);
+});
+
+test('scorePrayer follows the agreed table (timing x jamaah + place bonus only with timing credit)', () => {
+  const brother = (f, cong, place) => scorePrayer({ timingFactor: f, congregation: cong, place, gender: 'brother' }).points;
+  assert.equal(brother(1, 'solo', 'home'), 10);
+  assert.equal(brother(0.85, 'solo', 'home'), 8.5);
+  assert.equal(brother(0.1, 'solo', 'home'), 1);
+  assert.equal(brother(1, 'jamaah', 'home'), 27);
+  assert.equal(brother(0.55, 'jamaah', 'home'), 14.9);
+  assert.equal(brother(0.55, 'jamaah', 'masjid'), 29.9);
+  assert.equal(brother(0, 'jamaah', 'masjid'), 0); // prayed, no timing credit, no bonus
+  assert.equal(scorePrayer({ timingFactor: 1, congregation: 'solo', place: 'home', gender: 'sister' }).points, 25);
+  assert.equal(scorePrayer({ timingFactor: 1, congregation: 'solo', place: 'masjid', gender: 'sister' }).points, 10);
 });
