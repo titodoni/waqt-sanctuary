@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy · waqt. Prayer Guard</title>
+<meta name="robots" content="index,follow">
+<style>
+  :root { color-scheme: light dark; --bg:#faf7f0; --fg:#2b2823; --soft:#625d52; --gold:#8a5a12; --line:#e3dccb; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0d0c0a; --fg:#efe8d8; --soft:#aaa496; --gold:#d6a854; --line:#2a2720; } }
+  body { margin:0; background:var(--bg); color:var(--fg); font:17px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:680px; margin:0 auto; padding:40px 22px 72px; }
+  h1 { font:600 34px/1.2 Georgia,"Times New Roman",serif; margin:0 0 6px; }
+  h1 span { color:var(--gold); }
+  h2 { font-size:19px; margin:34px 0 6px; padding-top:18px; border-top:1px solid var(--line); }
+  p, li { color:var(--fg); }
+  .meta { color:var(--soft); font-size:15px; }
+  .lead { font-size:18px; }
+  code { background:var(--line); padding:1px 6px; border-radius:5px; font-size:.9em; }
+  a { color:var(--gold); }
+</style>
+</head>
+<body>
+<main>
+<h1>waqt<span>.</span> Privacy Policy</h1>
+<p class="meta">Effective December 10, 2026 · App: waqt. Prayer Guard (<code>id.waqt.app</code>)<br>
+Developer: AOS Studio (titodoni) · Contact: <a href="mailto:tito@asmorodonitito.my.id">tito@asmorodonitito.my.id</a></p>
+
+<h2>Short version</h2>
+<p class="lead">waqt. has no accounts, no ads and no analytics. What you log stays on your phone. The app sends your coordinates to two public services only to give you prayer times and nearby masjid.</p>
+
+<h2>What stays on your device</h2>
+<p>Your settings, chosen apps, prayer log, rest days, streaks, snoozes and focus sessions are stored locally on your phone. We do not receive them. Uninstalling the app deletes them.</p>
+
+<h2>What leaves your device</h2>
+<ul>
+<li><b>Prayer times:</b> your latitude and longitude (or the city you enter) and the calculation method are sent to the Aladhan API (<code>api.aladhan.com</code>).</li>
+<li><b>Nearby masjid and musholla:</b> your coordinates are sent to OpenStreetMap Overpass servers to find places nearby.</li>
+<li><b>Qibla:</b> calculated on the phone. Nothing is sent.</li>
+</ul>
+<p>These services receive your IP address and coordinates under their own policies. We do not run a server that stores them and we do not link them to you. You can decline location permission and enter a city instead.</p>
+
+<h2>Accessibility Service and overlay</h2>
+<p>To show the prayer pause, waqt. uses an Android Accessibility Service. It reads <b>only the package name of the app in front</b> and is declared with <code>canRetrieveWindowContent="false"</code>, so it cannot read text, messages, passwords or anything on screen. It does not click, type or change anything. The package name is compared on the device with your chosen list and is never stored or sent. The "display over other apps" permission is used only to draw the pause. You can switch both off in Android Settings at any time.</p>
+
+<h2>Permissions</h2>
+<p>Location (prayer times, Qibla, nearby masjid), notifications and exact alarms (reminders at the adhan time), foreground service (keeps the guard running), battery optimization exemption (optional, so the system does not stop the guard), boot completed (restores reminders), vibration.</p>
+
+<h2>Sharing, sale, children</h2>
+<p>We do not sell or share personal data, and we do not show ads. The app is not directed to children under 13.</p>
+
+<h2>Your choices</h2>
+<p>Deny or revoke location, notification and accessibility access in Android Settings. Delete everything by uninstalling or clearing app storage.</p>
+
+<h2>Changes</h2>
+<p>If this policy changes, the new version will be published on this page with a new effective date.</p>
+</main>
+</body>
+</html>

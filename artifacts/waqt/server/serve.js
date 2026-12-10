@@ -164,6 +164,7 @@ function serveWebBuild(urlPath, res) {
   return false;
 }
 
+const PRIVACY_PATH = path.resolve(__dirname, 'templates', 'privacy.html');
 const landingPageTemplate = fs.readFileSync(TEMPLATE_PATH, 'utf-8');
 const appName = getAppName();
 
@@ -190,6 +191,12 @@ const server = http.createServer((req, res) => {
 
   if (pathname === '/expo' || pathname === '/expo-go') {
     return serveLandingPage(req, res, landingPageTemplate, appName);
+  }
+
+  // Public privacy policy (Play Store requires a stable URL). Matches case-insensitively.
+  if (['/privacy', '/privacy/', '/privacy.html', '/privacy.md'].includes(pathname.toLowerCase())) {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' });
+    return res.end(fs.readFileSync(PRIVACY_PATH));
   }
 
   if (serveStaticFile(pathname, res)) return;
