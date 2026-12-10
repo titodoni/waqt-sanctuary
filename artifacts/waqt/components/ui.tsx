@@ -7,6 +7,7 @@ import { useColors } from '@/hooks/useColors';
 import { useApp } from '@/context/AppContext';
 import { haptic } from '@/lib/haptics';
 import { Scripture } from '@/lib/i18n';
+import { scriptureLines } from '@/lib/scripture';
 
 export const F = {
   display: 'Fraunces_400Regular',
@@ -178,16 +179,11 @@ export function ScriptureCard({ s, testID }: { s: Scripture; testID?: string }) 
         {s.source[lang]}
       </T>
       <Text style={{ fontFamily: F.arabic, fontSize: 22, lineHeight: 42, color: c.foreground, textAlign: 'center', writingDirection: 'rtl' }}>{s.arabic}</Text>
-      {lang !== 'ar' ? (
-        <T variant="small" style={{ textAlign: 'center', fontStyle: 'italic' }} color={c.secondaryForeground}>
-          {s.meaning[lang]}
+      {scriptureLines(s, lang).map((line) => (
+        <T key={line} variant="small" style={{ textAlign: 'center', fontStyle: 'italic' }} color={c.secondaryForeground}>
+          {line}
         </T>
-      ) : null}
-      {lang !== 'id' ? (
-        <T variant="small" style={{ textAlign: 'center' }} color={c.mutedForeground}>
-          {s.meaning.id}
-        </T>
-      ) : null}
+      ))}
     </View>
   );
 }
