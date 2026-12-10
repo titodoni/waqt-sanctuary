@@ -113,7 +113,7 @@ export default function TakeoverScreen() {
           <View style={[styles.badge, { borderColor: c.border }]}>
             <T variant="small" color={c.textSoft} style={{ fontSize: 12, fontFamily: F.medium }}>{t('prepBadge')}</T>
           </View>
-          <Pressable testID="takeover-close" onPress={goHome} hitSlop={12} accessibilityRole="button">
+          <Pressable testID="takeover-close" onPress={goHome} hitSlop={12} accessibilityRole="button" style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' }}>
             <T variant="small" color={c.textSoft}>{t('notNow')}</T>
           </Pressable>
         </View>

@@ -116,7 +116,7 @@ export default function FocusScreen() {
       <View style={{ flex: 1, backgroundColor: c.background, paddingTop: top + 10 }} testID="focus-screen">
         <View style={[styles.topRow, { paddingHorizontal: 20 }]}>
           <T variant="small" color={c.primary} style={{ fontFamily: F.medium }}>{t('khushu')} · {pName}</T>
-          <Pressable onPress={exit} hitSlop={10} testID="focus-leave" accessibilityRole="button">
+          <Pressable onPress={exit} hitSlop={10} testID="focus-leave" accessibilityRole="button" style={styles.topLink}>
             <T variant="small">{t('leaveOpen')}</T>
           </Pressable>
         </View>
@@ -185,7 +185,7 @@ export default function FocusScreen() {
               {final?.updated ? <T variant="small" color={c.sage} style={{ textAlign: 'center' }}>{t('checkInUpdated')}</T> : null}
             </View>
             <View style={styles.summary} testID="checkin-summary">
-              <Tag label={t('focusEarned', { n: minutes })} tone="moon" icon="clock" />
+              {minutes >= 1 ? <Tag label={t('focusEarned', { n: minutes })} tone="moon" icon="clock" /> : null}
               {final && cong === 'jamaah' ? <Tag label={t('jamaah')} tone="plain" icon="users" /> : null}
               {final && place === 'masjid' ? <Tag label={t('masjid')} tone="plain" icon="map-pin" /> : null}
               {final && place === 'home' ? <Tag label={t('home')} tone="plain" icon="home" /> : null}
@@ -241,9 +241,9 @@ export default function FocusScreen() {
                 value={note}
                 onChangeText={(v) => { setNote(v); setNoteSaved(false); }}
                 placeholder={t('muhasabahPlaceholder')}
-                placeholderTextColor={c.faint}
+                placeholderTextColor={c.textSoft}
                 multiline
-                style={[styles.input, { color: c.foreground, borderColor: c.border, backgroundColor: c.background, fontFamily: isRTL ? F.arabic : F.body, textAlign: isRTL ? 'right' : 'left' }]}
+                style={[styles.input, { color: c.foreground, borderColor: c.faint, backgroundColor: c.secondary, fontFamily: isRTL ? F.arabic : F.body, textAlign: isRTL ? 'right' : 'left' }]}
               />
               {noteSaved ? <T variant="small" color={c.sage}>{t('savedPrivately')}</T> : (
                 <Btn kind="ghost" label={t('save')} disabled={!note.trim()} onPress={() => { addNote(note.trim(), sess.prayer); setNoteSaved(true); haptic.success(); }} testID="muhasabah-save" />
@@ -301,6 +301,7 @@ function ChoiceTile({ title, icon, on, onPress, testID }: { title: string; icon:
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 30 },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  topLink: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' },
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   mini: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   footer: { paddingHorizontal: 20, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
@@ -310,5 +311,5 @@ const styles = StyleSheet.create({
   tag: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
   how: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   dhikr: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, padding: 16, gap: 6 },
-  input: { minHeight: 80, borderWidth: 1, borderRadius: 14, padding: 12, fontSize: 15, textAlignVertical: 'top' },
+  input: { position: 'relative', minHeight: 80, borderWidth: 1, borderRadius: 14, padding: 12, fontSize: 15, textAlignVertical: 'top' },
 });

@@ -300,12 +300,12 @@ export default function OnboardingScreen() {
             <View style={{ gap: 14, alignItems: 'center', paddingTop: 10 }}>
               <Animated.View
                 style={{
-                  width: 132, height: 132, alignItems: 'center', justifyContent: 'center',
+                  width: 100, height: 100, alignItems: 'center', justifyContent: 'center',
                   opacity: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }),
                   transform: [{ scale: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1.08] }) }],
                 }}
               >
-                <View style={{ transform: [{ scale: 1.3 }] }}>
+                <View style={{ transform: [{ scale: 1 }] }}>
                   <BrandMark size="lg" halo />
                 </View>
               </Animated.View>
@@ -332,12 +332,6 @@ export default function OnboardingScreen() {
               <PromiseRow tone="moon" icon="heart" title={t('obPromise3Title')} body={t('obPromise3Body')} />
             </SectionCard>
 
-            <View style={{ gap: 10, paddingTop: 6 }}>
-              <Btn testID="ob-start" label={t('obContinue')} onPress={goNext} />
-              <T variant="small" style={{ textAlign: 'center', fontSize: 12 }}>
-                {t('obPrivacyLine')}
-              </T>
-            </View>
           </FadeIn>
         ) : null}
 
@@ -449,14 +443,14 @@ export default function OnboardingScreen() {
                   value={settings.name}
                   onChangeText={(name) => updateSettings({ name })}
                   placeholder={t('namePlaceholder')}
-                  placeholderTextColor={c.faint}
+                  placeholderTextColor={c.textSoft}
                   maxLength={40}
                   style={[
                     styles.input,
                     {
                       color: c.foreground,
-                      borderColor: c.border,
-                      backgroundColor: c.background,
+                      borderColor: c.faint,
+                      backgroundColor: c.secondary,
                       fontFamily: isRTL ? F.arabic : F.body,
                       textAlign: isRTL ? 'right' : 'left',
                     },
@@ -501,7 +495,7 @@ export default function OnboardingScreen() {
                         accessibilityRole="switch"
                         accessibilityLabel={app.name}
                         accessibilityState={{ checked: active }}
-                        style={[styles.appRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}
+                        style={[styles.appRow, { flexDirection: 'row' }]}
                       >
                         <MaterialCommunityIcons name={app.icon} size={22} color={active ? c.primaryText : c.textSoft} />
                         <T style={{ flex: 1, fontFamily: F.medium }}>{app.name}</T>
@@ -771,6 +765,14 @@ export default function OnboardingScreen() {
           </FadeIn>
         ) : null}
       </ScrollView>
+      {currentStep === 'welcome' ? (
+        <View style={{ gap: 10, paddingHorizontal: 20, paddingTop: 10, paddingBottom: bottom + 12 }}>
+          <Btn testID="ob-start" label={t('obContinue')} onPress={goNext} />
+          <T variant="small" style={{ textAlign: 'center', fontSize: 12 }}>
+            {t('obPrivacyLine')}
+          </T>
+        </View>
+      ) : null}
 
       {/* Coach mark: rings the exact button that opens the Android Settings page. */}
       <Spotlight
@@ -793,7 +795,7 @@ function Divider() {
 function PromiseRow({ icon, title, body, tone }: { icon: string; title: string; body: string; tone: Tone }) {
   const { isRTL } = useApp();
   return (
-    <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 12 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <IconBadge tone={tone} icon={icon} />
       <View style={{ flex: 1, gap: 2 }}>
         <T style={{ fontFamily: F.medium }}>{title}</T>
@@ -917,7 +919,8 @@ const styles = StyleSheet.create({
   themeMockBtn: { height: 14, borderRadius: 7, width: '65%', alignSelf: 'center' },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  input: { minHeight: 46, borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, fontSize: 15 },
+  // position relative: on web a static input paints under the card's absolute tint gradient.
+  input: { position: 'relative', minHeight: 46, borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, fontSize: 15 },
   appRow: { alignItems: 'center', gap: 12, minHeight: 52 },
   stepPill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
   donePill: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },

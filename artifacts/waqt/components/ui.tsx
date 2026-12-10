@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import {
-  Animated, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Switch, Text, TextStyle, View, ViewStyle,
+  Animated, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Switch, Text, TextStyle, useWindowDimensions, View, ViewStyle,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -32,8 +32,8 @@ export function dirProps(isRTL: boolean): { style?: ViewStyle; dir?: 'rtl' | 'lt
 type Variant = 'display' | 'title' | 'body' | 'small' | 'label' | 'number';
 
 export function T({
-  children, variant = 'body', color, style, numberOfLines,
-}: { children: React.ReactNode; variant?: Variant; color?: string; style?: StyleProp<TextStyle>; numberOfLines?: number }) {
+  children, variant = 'body', color, style, numberOfLines, ellipsizeMode,
+}: { children: React.ReactNode; variant?: Variant; color?: string; style?: StyleProp<TextStyle>; numberOfLines?: number; ellipsizeMode?: 'tail' | 'head' | 'middle' | 'clip' }) {
   const c = useColors();
   const { isRTL } = useApp();
   const base: TextStyle = {
@@ -46,7 +46,7 @@ export function T({
   }[variant] as TextStyle;
   const defColor = variant === 'label' || variant === 'small' ? c.textSoft : c.foreground;
   return (
-    <Text numberOfLines={numberOfLines} style={[base, { color: color ?? defColor, writingDirection: isRTL ? 'rtl' : 'ltr', textAlign: isRTL ? 'right' : 'left' }, style]}>
+    <Text numberOfLines={numberOfLines} ellipsizeMode={ellipsizeMode} style={[base, { color: color ?? defColor, writingDirection: isRTL ? 'rtl' : 'ltr', textAlign: isRTL ? 'right' : 'left' }, style]}>
       {children}
     </Text>
   );
@@ -162,7 +162,7 @@ export function SectionCard({ tone = 'plain', icon, iconLib, title, trailing, ch
   const body = (
     <>
       {title ? (
-        <View style={[styles.sectionHead, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+        <View style={[styles.sectionHead, { flexDirection: 'row' }]}>
           {icon ? <IconBadge tone={tone} icon={icon} lib={iconLib} /> : null}
           <View style={{ flex: 1 }}><T variant="title" style={{ fontSize: 18, lineHeight: isRTL ? 29 : 24 }}>{title}</T></View>
           {trailing}
@@ -214,7 +214,7 @@ export function SwitchRow({ title, note, value, onChange, disabled, testID }: {
         disabled={disabled}
         value={value}
         onValueChange={(v) => { haptic.tap(); onChange(v); }}
-        trackColor={{ true: c.primary, false: c.input }}
+        trackColor={{ true: c.primary, false: c.faint }}
         thumbColor={c.foreground}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         style={{ minHeight: 44, minWidth: 52 }}
@@ -223,12 +223,15 @@ export function SwitchRow({ title, note, value, onChange, disabled, testID }: {
   );
 }
 
-export function Sheet({ visible, onClose, children, testID, scroll }: {
-  visible: boolean; onClose: () => void; children: React.ReactNode; testID?: string; scroll?: boolean;
+export function Sheet({ visible, onClose, children, testID, scroll, footer }: {
+  visible: boolean; onClose: () => void; children: React.ReactNode; testID?: string; scroll?: boolean; footer?: React.ReactNode;
 }) {
   const c = useColors();
   const { isRTL } = useApp();
   const { bottom } = useWebInsets();
+  const { height: winH } = useWindowDimensions();
+  // Leave room for the handle, footer and bottom inset so the footer is never clipped.
+  const bodyMax = Math.max(240, Math.min(600, winH - 120 - bottom - (footer ? 80 : 0)));
   const y = useRef(new Animated.Value(40)).current;
   useEffect(() => {
     if (visible) { y.setValue(40); Animated.spring(y, { toValue: 0, useNativeDriver: ND, damping: 18 }).start(); }
@@ -239,7 +242,8 @@ export function Sheet({ visible, onClose, children, testID, scroll }: {
         <Pressable testID={`${testID}-scrim`} style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]} onPress={onClose} />
         <Animated.View testID={testID} style={[styles.sheet, { backgroundColor: c.card, borderColor: c.border, paddingBottom: bottom + 20, transform: [{ translateY: y }] }]}>
           <View style={[styles.handle, { backgroundColor: c.faint }]} />
-          {scroll ? <ScrollView style={{ maxHeight: 600 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14 }} showsVerticalScrollIndicator={false}>{children}</ScrollView> : <View style={{ gap: 14 }}>{children}</View>}
+          {scroll ? <ScrollView style={{ maxHeight: bodyMax, flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14 }} showsVerticalScrollIndicator={false}>{children}</ScrollView> : <View style={{ gap: 14 }}>{children}</View>}
+          {footer ? <View style={{ marginTop: 14 }}>{footer}</View> : null}
         </Animated.View>
       </View>
     </Modal>

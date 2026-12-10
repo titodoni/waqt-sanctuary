@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import Constants from 'expo-constants';
 import { AppState, Platform, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
@@ -205,7 +206,7 @@ export default function YouScreen() {
           <Section icon="bell" tone="gold" title={t('sectionReminders')} testID="section-reminders">
             <T variant="small">{t('remindersNote')}</T>
             {REMINDER_KEYS.map((k) => (
-              <View key={k} style={{ minHeight: 48, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 12 }}>
+              <View key={k} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <MaterialCommunityIcons name={PRAYER_ICON[k]} size={22} color={reminders.enabled[k] ? c.primaryText : c.textSoft} />
                 <View style={{ flex: 1 }}>
                 <SwitchRow testID={`reminder-${k}`} title={t(k)} value={reminders.enabled[k]}
@@ -233,9 +234,9 @@ export default function YouScreen() {
             value={settings.name}
             onChangeText={(name) => updateSettings({ name })}
             placeholder={t('namePlaceholder')}
-            placeholderTextColor={c.faint}
+            placeholderTextColor={c.textSoft}
             maxLength={40}
-            style={[styles.input, { color: c.foreground, borderColor: c.border, backgroundColor: c.card, fontFamily: isRTL ? F.arabic : F.body, textAlign: isRTL ? 'right' : 'left' }]}
+            style={[styles.input, { color: c.foreground, borderColor: c.faint, backgroundColor: c.secondary, fontFamily: isRTL ? F.arabic : F.body, textAlign: isRTL ? 'right' : 'left' }]}
           />
           <Divider />
           <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('identity')}</T>
@@ -284,10 +285,10 @@ export default function YouScreen() {
               value={draft}
               onChangeText={setDraft}
               placeholder={t('muhasabahPlaceholder')}
-              placeholderTextColor={c.faint}
+              placeholderTextColor={c.textSoft}
               returnKeyType="done"
               onSubmitEditing={() => { if (draft.trim()) { addNote(draft.trim(), null); setDraft(''); } }}
-              style={[styles.input, { color: c.foreground, borderColor: c.border, backgroundColor: c.card, fontFamily: isRTL ? F.arabic : F.body, textAlign: isRTL ? 'right' : 'left' }]}
+              style={[styles.input, { color: c.foreground, borderColor: c.faint, backgroundColor: c.secondary, fontFamily: isRTL ? F.arabic : F.body, textAlign: isRTL ? 'right' : 'left' }]}
             />
             <Btn label={t('add')} disabled={!draft.trim()} onPress={() => { addNote(draft.trim(), null); setDraft(''); }} testID="journal-add" style={{ minHeight: 46 }} />
           </View>
@@ -362,7 +363,7 @@ export default function YouScreen() {
             style={{ paddingVertical: 10, paddingHorizontal: 16 }}
           >
             <T variant="small" style={{ textAlign: 'center', fontSize: 12 }}>
-              waqt. 1.0.0{devTools.enabled ? ' · dev' : ''}
+              waqt. {Constants.expoConfig?.version ?? ''}{devTools.enabled ? ' · dev' : ''}
             </T>
           </Pressable>
         </View>
@@ -387,7 +388,8 @@ const styles = StyleSheet.create({
   statusBox: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, borderWidth: 1, minHeight: 56 },
   statusDot: { width: 10, height: 10, borderRadius: 5 },
   noteInputRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-  input: { flex: 1, minHeight: 46, borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, fontSize: 15 },
+  // position relative: on web a static input paints under the card's absolute tint gradient.
+  input: { position: 'relative', flex: 1, minHeight: 46, borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, fontSize: 15 },
   note: { flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10 },
   footer: { alignItems: 'center', gap: 4, paddingTop: 4 },
 });

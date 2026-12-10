@@ -60,7 +60,9 @@ export function SunArc({ progress, night = false, still = false, children }: { p
   const c = useColors();
   const p = Math.min(1, Math.max(0, progress));
   const R = 130, cx = 150, cy = 150;
-  const x = cx - R * Math.cos(Math.PI * p);
+  const { isRTL } = useApp();
+  // RTL: the sun travels right to left, mirroring the arc.
+  const x = isRTL ? cx + R * Math.cos(Math.PI * p) : cx - R * Math.cos(Math.PI * p);
   const y = cy - R * Math.sin(Math.PI * p);
   const pulse = useRef(new Animated.Value(0)).current;
   const twinkleA = useRef(new Animated.Value(0)).current;
@@ -115,7 +117,7 @@ export function SunArc({ progress, night = false, still = false, children }: { p
           </>
         ) : null}
         <Path d="M20 150 A130 130 0 0 1 280 150" stroke={c.faint} strokeOpacity={0.55} strokeWidth={1.5} strokeDasharray="3 6" strokeLinecap="round" fill="none" />
-        {p > 0.001 ? <Path d={`M20 150 A130 130 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)}`} stroke={arcStroke} strokeWidth={3} strokeLinecap="round" fill="none" /> : null}
+        {p > 0.001 ? <Path d={`M${isRTL ? 280 : 20} 150 A130 130 0 0 ${isRTL ? 0 : 1} ${x.toFixed(2)} ${y.toFixed(2)}`} stroke={arcStroke} strokeWidth={3} strokeLinecap="round" fill="none" /> : null}
         <Line x1={4} y1={150} x2={296} y2={150} stroke={c.border} strokeWidth={1} />
       </Svg>
 
@@ -172,9 +174,9 @@ export function PrayerTiles({ schedule, records, snoozedPrayer, jumuah, rest = f
   schedule: Schedule; records: Map<string, PrayerRecord>; snoozedPrayer: PrayerKey | null; jumuah: boolean; rest?: boolean; onSelect: (w: PrayerWindow) => void;
 }) {
   const c = useColors();
-  const { t, isRTL } = useApp();
+  const { t } = useApp();
   return (
-    <View style={[styles.strip, { flexDirection: isRTL ? 'row-reverse' : 'row' }]} testID="prayer-strip">
+    <View style={styles.strip} testID="prayer-strip">
       {schedule.windows.map((w, i) => {
         const active = schedule.active?.prayer === w.prayer;
         const rec = records.get(`${w.dayKey}:${w.prayer}`);
@@ -312,7 +314,8 @@ export function MosqueSheet({
   syncingLocation?: boolean;
 }) {
   const c = useColors();
-  const { t, tp, settings } = useApp();
+  const { t, tp, settings, isRTL } = useApp();
+  const unit = (u: 'm' | 'km') => (isRTL ? (u === 'm' ? 'م' : 'كم') : u);
   const [radius, setRadius] = useState<500 | 1000 | 2000>(1000);
   const [kindFilter, setKindFilter] = useState<'all' | PlaceKind>('all');
   const { lat, lng, source } = settings.location;
@@ -342,7 +345,8 @@ export function MosqueSheet({
   };
 
   return (
-    <Sheet visible={visible} onClose={onClose} testID="mosque-sheet" scroll>
+    <Sheet visible={visible} onClose={onClose} testID="mosque-sheet" scroll
+      footer={<Btn kind="ghost" label={t('close')} onPress={onClose} testID="mosque-close" />}>
       <T variant="title">{t('mosqueTitle')}</T>
       {source === 'reference' ? (
         <View style={[styles.notice, { borderColor: c.border, backgroundColor: c.card }]} testID="mosque-ref-prompt">
@@ -361,9 +365,9 @@ export function MosqueSheet({
       ) : null}
       <View style={[styles.rowGap, { flexWrap: 'wrap' }]}>
         <T variant="small">{t('radius')}</T>
-        <Chip label="500 m" active={radius === 500} onPress={() => setRadius(500)} testID="radius-500" />
-        <Chip label="1 km" active={radius === 1000} onPress={() => setRadius(1000)} testID="radius-1000" />
-        <Chip label="2 km" active={radius === 2000} onPress={() => setRadius(2000)} testID="radius-2000" />
+        <Chip label={`500 ${unit('m')}`} active={radius === 500} onPress={() => setRadius(500)} testID="radius-500" />
+        <Chip label={`1 ${unit('km')}`} active={radius === 1000} onPress={() => setRadius(1000)} testID="radius-1000" />
+        <Chip label={`2 ${unit('km')}`} active={radius === 2000} onPress={() => setRadius(2000)} testID="radius-2000" />
       </View>
       <View style={[styles.rowGap, { flexWrap: 'wrap', gap: 8 }]} testID="mosque-kind-filter">
         {([['all', 'mosqueFilterAll'], ['masjid', 'mosqueFilterMasjid'], ['musholla', 'mosqueFilterMusholla']] as const).map(([k, label]) => (
@@ -394,8 +398,8 @@ export function MosqueSheet({
           <MaterialCommunityIcons name="map-search-outline" size={26} color={c.mutedForeground} />
           <T variant="small" style={{ textAlign: 'center' }}>{t(kindFilter === 'masjid' ? 'mosqueEmptyMasjid' : kindFilter === 'musholla' ? 'mosqueEmptyMusholla' : 'mosqueEmpty', { r: radius })}</T>
           <View style={[styles.rowGap, { flexWrap: 'wrap', justifyContent: 'center' }]}>
-            {radius === 500 ? <Chip label="1 km" active onPress={() => setRadius(1000)} testID="mosque-widen" /> : null}
-            {radius === 1000 ? <Chip label="2 km" active onPress={() => setRadius(2000)} testID="mosque-widen-2km" /> : null}
+            {radius === 500 ? <Chip label={`1 ${unit('km')}`} active onPress={() => setRadius(1000)} testID="mosque-widen" /> : null}
+            {radius === 1000 ? <Chip label={`2 ${unit('km')}`} active onPress={() => setRadius(2000)} testID="mosque-widen-2km" /> : null}
             <Chip label={t('openGoogleMaps')} active={radius === 2000} onPress={openGoogleMapsSearch} testID="mosque-open-gmaps-empty" />
           </View>
         </View>
@@ -407,9 +411,11 @@ export function MosqueSheet({
                 <MaterialCommunityIcons name={m.kind === 'musholla' ? 'home-heart' : 'mosque'} size={22} color={c.primary} />
               </View>
               <View style={{ flex: 1, gap: 2 }}>
-                <T numberOfLines={1} style={{ fontFamily: F.medium }}>{m.name ?? t('unnamedMosque')}</T>
+                {m.name
+                  ? <T numberOfLines={1} ellipsizeMode="tail" style={{ fontFamily: F.medium, writingDirection: 'ltr', textAlign: isRTL ? 'right' : 'left' }}>{`\u2066${m.name}\u2069`}</T>
+                  : <T numberOfLines={1} ellipsizeMode="tail" style={{ fontFamily: F.medium }}>{t('unnamedMosque')}</T>}
                 <T variant="small" color={c.primary}>{t(m.kind === 'musholla' ? 'kindMusholla' : 'kindMasjid')}</T>
-                <T variant="small">{Math.round(m.distance)} m · {tp('walkApprox', m.walkMin, { m: m.walkMin })}</T>
+                <T variant="small">{Math.round(m.distance)} {unit('m')} · {tp('walkApprox', m.walkMin, { m: m.walkMin })}</T>
               </View>
               <Pressable testID={`mosque-directions-${m.id}`} onPress={() => openDirections(m.lat, m.lng)} style={[styles.walkBtn, { backgroundColor: c.primarySoft }]}>
                 <MaterialCommunityIcons name="walk" size={16} color={c.primary} />
@@ -420,7 +426,6 @@ export function MosqueSheet({
         </View>
       )}
       <T variant="small" style={{ fontSize: 11 }}>{t('etaNote')} © OpenStreetMap contributors</T>
-      <Btn kind="ghost" label={t('close')} onPress={onClose} testID="mosque-close" />
     </Sheet>
   );
 }
@@ -428,7 +433,7 @@ export function MosqueSheet({
 /** Live compass with disclosed manual bearing slider on sensorless devices. */
 export function QiblaCompass({ size = 240, active = true }: { size?: number; active?: boolean }) {
   const c = useColors();
-  const { t, settings } = useApp();
+  const { t, settings, isRTL } = useApp();
   const bearing = qiblaBearing(settings.location.lat, settings.location.lng);
   const { source, heading, setManual } = useHeading(active);
   const rot = useRef(new Animated.Value(0)).current;
@@ -457,7 +462,9 @@ export function QiblaCompass({ size = 240, active = true }: { size?: number; act
           { transform: [{ rotate: rot.interpolate({ inputRange: [-360, 360], outputRange: ['-360deg', '360deg'] }) }] }]}>
           {dirs.map((d, i) => (
             <View key={i} style={[StyleSheet.absoluteFill, { alignItems: 'center', transform: [{ rotate: `${i * 90}deg` }] }]}>
-              <T variant="small" color={i === 0 ? c.primary : c.mutedForeground} style={{ marginTop: 8, fontFamily: F.bold, textAlign: 'center' }}>{d}</T>
+              <View style={{ marginTop: 6, minWidth: 28, alignItems: 'center', transform: [{ rotate: `${-i * 90}deg` }] }}>
+                <T variant="small" color={i === 0 ? c.primary : c.textSoft} style={{ fontFamily: isRTL ? F.arabicBold : F.bold, fontSize: isRTL ? 17 : 13, lineHeight: isRTL ? 26 : 18, textAlign: 'center' }}>{d}</T>
+              </View>
             </View>
           ))}
           <View style={[StyleSheet.absoluteFill, { alignItems: 'center', transform: [{ rotate: `${bearing}deg` }] }]}>
@@ -486,14 +493,14 @@ export function QiblaSheet({ visible, onClose }: { visible: boolean; onClose: ()
   const { t, settings } = useApp();
   const km = kmToMakkah(settings.location.lat, settings.location.lng);
   return (
-    <Sheet visible={visible} onClose={onClose} testID="qibla-sheet" scroll>
+    <Sheet visible={visible} onClose={onClose} testID="qibla-sheet" scroll
+      footer={<Btn kind="ghost" label={t('close')} onPress={onClose} testID="qibla-close" />}>
       <View style={styles.rowGap}>
         <T variant="title" style={{ flex: 1 }}>{t('qiblaTitle')}</T>
         <T variant="small" color={c.primary} style={{ fontFamily: F.medium }}>{t('distanceMakkah', { km: km.toLocaleString() })}</T>
       </View>
       <T variant="small">{t('qiblaSheetNote')}</T>
       {visible ? <QiblaCompass size={220} /> : null}
-      <Btn kind="ghost" label={t('close')} onPress={onClose} testID="qibla-close" />
     </Sheet>
   );
 }

@@ -224,7 +224,7 @@ export default function NowScreen() {
         <FadeIn delay={160} style={styles.twoUp}>
           <Pressable testID="mosque-card" accessibilityRole="button" onPress={() => { haptic.tap(); setMosqueOpen(true); }} style={{ flex: 1.25, minHeight: 44 }}>
             <SectionCard tone="gold" style={[styles.quick, { flex: 1 }]}>
-              <View style={[styles.quickRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+              <View style={[styles.quickRow, { flexDirection: 'row' }]}>
                 <IconBadge tone="gold" icon="mosque" lib="mci" />
                 <T variant="small" color={c.foreground} style={{ flex: 1, fontFamily: F.medium }} numberOfLines={2}>{t('nearbyMosque')}</T>
               </View>
@@ -232,9 +232,9 @@ export default function NowScreen() {
           </Pressable>
           <Pressable testID="qibla-chip" accessibilityRole="button" onPress={() => { haptic.tap(); setQiblaOpen(true); }} style={{ flex: 1, minHeight: 44 }}>
             <SectionCard tone="moon" style={[styles.quick, { flex: 1 }]}>
-              <View style={[styles.quickRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+              <View style={[styles.quickRow, { flexDirection: 'row' }]}>
                 <IconBadge tone="moon" icon="compass-outline" lib="mci" />
-                <T variant="small" color={c.foreground} style={{ flex: 1, fontFamily: F.medium }} numberOfLines={2}>{t('qiblaChip', { km: km.toLocaleString() })}</T>
+                <T variant="small" color={c.foreground} style={{ flex: 1, fontFamily: F.medium }} numberOfLines={3}>{t('qiblaChip', { km: km.toLocaleString() })}</T>
               </View>
             </SectionCard>
           </Pressable>
@@ -270,7 +270,7 @@ export default function NowScreen() {
         {friday ? (
           <FadeIn delay={200}>
             <SectionCard testID="friday-card" tone="gold" style={{ padding: 14 }}>
-              <View style={[styles.quickRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+              <View style={[styles.quickRow, { flexDirection: 'row' }]}>
                 <IconBadge tone="gold" icon="moon-waning-crescent" lib="mci" />
                 <T variant="small" color={c.foreground} style={{ flex: 1 }}>{jumuah ? t('fridayBrother') : t('fridayGentle')}</T>
               </View>
