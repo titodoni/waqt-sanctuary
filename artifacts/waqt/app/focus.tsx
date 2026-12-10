@@ -10,13 +10,13 @@ import { formatCountdown } from '@/lib/prayer';
 import { DHIKR, SCRIPTURE } from '@/lib/i18n';
 import { haptic } from '@/lib/haptics';
 import { Btn, Card, F, FadeIn, ND, ScriptureCard, Segmented, T, useWebInsets } from '@/components/ui';
+import { classifyTiming } from '@/lib/state';
 import { Lantern, QiblaCompass } from '@/components/prayer';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 
 type Phase = 'focus' | 'checkin' | 'result';
 type Cong = 'solo' | 'jamaah' | null;
 type Place = 'home' | 'masjid' | null;
-const FIRST_CALL_MS = 30 * 60000;
 
 export default function FocusScreen() {
   const c = useColors();
@@ -67,7 +67,12 @@ export default function FocusScreen() {
   const finalize = () => {
     if (!sess?.prayer || !sess.dayKey || sess.windowStart == null || sess.windowEnd == null) return;
     const at = completedAtRef.current ?? Date.now();
-    const onTime = existing ? existing.onTime : at >= sess.windowStart && at < sess.windowEnd;
+    // Timing is classified once from startedAt (credited on completion) and never recomputed.
+    const fresh = classifyTiming({
+      adhan: sess.windowStart, windowEnd: sess.windowEnd, startedAt: sess.startedAt,
+      congregation: cong, place, jumuah: sess.jumuah || undefined,
+    });
+    const onTime = existing ? existing.onTime : fresh.timing !== 'late';
     let points = 0;
     if (onTime) {
       points = 10 * (cong === 'jamaah' ? 2.7 : 1);
@@ -78,9 +83,9 @@ export default function FocusScreen() {
     const res = saveRecord({
       id: `${sess.dayKey}:${sess.prayer}`, dayKey: sess.dayKey, prayer: sess.prayer, completedAt: at, onTime,
       congregation: cong, place, points, jumuah: sess.jumuah || undefined, startedAt: sess.startedAt,
+      delayMin: fresh.delayMin, timing: fresh.timing, timingFactor: fresh.timingFactor, engineVersion: 2,
     });
-    const startRef = existing?.startedAt ?? (existing ? existing.completedAt : sess.startedAt);
-    const firstCall = onTime && startRef >= sess.windowStart && startRef - sess.windowStart <= FIRST_CALL_MS;
+    const firstCall = existing ? existing.timing === 'first' : fresh.timing === 'first';
     setFinal({ onTime, firstCall, updated: res === 'updated', points: onTime ? points : 0 });
     setPhase('result');
     haptic.success();

@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { PrayerRecord, useApp } from '@/context/AppContext';
 import { useColors } from '@/hooks/useColors';
 import { isFridayFor, usePrayerTimes } from '@/hooks/usePrayerTimes';
+import { callMinutesLeft } from '@/lib/state';
 import { useLocationSync } from '@/hooks/useLocationSync';
 import { hasNativeAndroidGuard, syncNativeGuard, WaqtGuard } from '@/lib/nativeGuard';
 import { clockTime, formatCountdown, kmToMakkah, localDate, METHOD_SHORT, METHODS, PrayerWindow } from '@/lib/prayer';
@@ -98,16 +99,20 @@ export default function NowScreen() {
       countdown = formatCountdown(w.start - now);
     }
   }
+  const activeW = schedule?.active ?? null;
+  const callLeft = activeW && !recMap.has(`${activeW.dayKey}:${activeW.prayer}`)
+    ? callMinutesLeft(activeW.start, activeW.end, now)
+    : null;
   const prayedCount = schedule ? schedule.windows.filter((w) => recMap.has(`${w.dayKey}:${w.prayer}`)).length : 0;
   const dateLine = today
-    ? `${isRTL && today.hijriAr ? today.hijriAr : today.hijri} · ${localDate(today.times.dhuhr, settings.lang)}`
+    ? `${isRTL && today.hijriAr ? today.hijriAr : today.hijri} · ${localDate(Number.isFinite(today.times.dhuhr) ? today.times.dhuhr : today.fetchedAt, settings.lang)}`
     : ' ';
 
   const enter = () => router.push('/takeover');
   const logLate = (w: PrayerWindow) => {
     const at = Date.now();
     if (at < w.end) return;
-    saveRecord({ id: `${w.dayKey}:${w.prayer}`, dayKey: w.dayKey, prayer: w.prayer, completedAt: at, onTime: false, congregation: null, place: null, points: 0 });
+    saveRecord({ id: `${w.dayKey}:${w.prayer}`, dayKey: w.dayKey, prayer: w.prayer, completedAt: at, onTime: false, congregation: null, place: null, points: 0, delayMin: null, timing: 'logged', timingFactor: 0, engineVersion: 2 });
     haptic.success();
     setDetail(null);
   };
@@ -180,6 +185,7 @@ export default function NowScreen() {
               <SunArc progress={progress} night={target?.prayer === 'isha' || target?.prayer === 'maghrib'}>
                 <T variant="small" style={{ textAlign: 'center' }}>{headline}</T>
                 <T variant="number" style={{ textAlign: 'center', fontSize: 42, lineHeight: 48 }}>{countdown}</T>
+                {callLeft != null ? <T variant="small" color={c.primary} style={{ textAlign: 'center', fontSize: 12 }}>{t('callLeft', { m: callLeft })}</T> : null}
               </SunArc>
               <PrayerTiles schedule={schedule} records={recMap} snoozedPrayer={liveSnooze?.prayer ?? null} jumuah={jumuah} onSelect={setDetail} />
               {isCached ? <T variant="small" style={{ textAlign: 'center', fontSize: 12 }}>{t('prayedToday', { n: prayedCount })}</T> : null}

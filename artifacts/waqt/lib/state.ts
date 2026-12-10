@@ -14,6 +14,90 @@ export function dedupeFocusLog(log: FocusLog[]): FocusLog[] {
   return log.filter((f) => (f.session == null ? true : seen.has(f.session) ? false : (seen.add(f.session), true)));
 }
 
+/** Records written before the timing engine (no engineVersion) become engineVersion 1: shown as "prayed", points kept. */
+export function migrateRecords(records: PrayerRecord[]): PrayerRecord[] {
+  return records.map((r) => (r.engineVersion ? r : { ...r, engineVersion: 1 as const }));
+}
+
+export type RecordKind = 'first' | 'onTime' | 'late' | 'logged' | 'prayed';
+
+/** How a record is shown. Legacy (engine 1) records are only ever 'prayed'. */
+export function recordKind(r: PrayerRecord): RecordKind {
+  if (r.engineVersion !== 2 || !r.timing) return 'prayed';
+  return r.timing;
+}
+
+/** True only for engine-2 records answered within 30 minutes ("at the call"). */
+export function isAtTheCall(r: PrayerRecord): boolean {
+  const k = recordKind(r);
+  return k === 'first' || k === 'onTime';
+}
+
+export type Timing = 'first' | 'onTime' | 'late' | 'logged';
+export interface TimingResult { delayMin: number; timing: Exclude<Timing, 'logged'>; timingFactor: number }
+
+const MIN = 60000;
+const CALL_MIN = 30;
+
+/**
+ * Whole minutes left in the 30-minute "at the call" span (shortened for windows under 30 min).
+ * Null when the span has not started or is over. Minute resolution on purpose: no pressure.
+ */
+export function callMinutesLeft(adhan: number, windowEnd: number, now: number): number | null {
+  if (!Number.isFinite(adhan) || !Number.isFinite(windowEnd) || now < adhan) return null;
+  const capMs = Math.min(CALL_MIN * 60000, windowEnd - adhan);
+  const left = adhan + capMs - now;
+  return left > 0 ? Math.ceil(left / 60000) : null;
+}
+const FIRST_MIN = 5;
+
+/**
+ * Timing of the prayer start relative to the adhan. Factor = 1 - 0.03*d for 0 <= d <= 30 min
+ * (10% at 30), 0 after. Windows shorter than 30 min scale the 30 over the window length.
+ * Masjid + jama'ah and Jumu'ah keep factor 1 while the start is inside the window.
+ */
+export function classifyTiming(a: {
+  adhan: number; windowEnd: number; startedAt: number;
+  congregation: 'solo' | 'jamaah' | null; place: 'home' | 'masjid' | null; jumuah?: boolean;
+}): TimingResult {
+  const d = Math.max(0, (a.startedAt - a.adhan) / MIN);
+  const len = (a.windowEnd - a.adhan) / MIN;
+  const cap = len > 0 ? Math.min(CALL_MIN, len) : CALL_MIN;
+  const inside = a.startedAt < a.windowEnd;
+  const exempt = inside && (Boolean(a.jumuah) || (a.place === 'masjid' && a.congregation === 'jamaah'));
+  const firstCap = FIRST_MIN * (cap / CALL_MIN);
+  if (exempt) return { delayMin: d, timing: d <= firstCap ? 'first' : 'onTime', timingFactor: 1 };
+  if (!inside || d > cap) return { delayMin: d, timing: 'late', timingFactor: 0 };
+  const factor = Math.round((1 - 0.03 * (d * (CALL_MIN / cap))) * 1e6) / 1e6;
+  return { delayMin: d, timing: d <= firstCap ? 'first' : 'onTime', timingFactor: factor };
+}
+
+/** Shift a YYYY-MM-DD key by whole days, independent of device timezone. */
+export function shiftDayKey(key: string, days: number): string {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+/**
+ * Streak by record dayKey: a day counts when at least one prayer is logged (any timing).
+ * Rest days are protected (skipped). Today without a record never breaks the streak.
+ */
+export function computeStreak(a: {
+  todayKey: string; firstKey: string; loggedKeys: Set<string>; restKeys: Set<string>;
+}): number {
+  let streak = 0;
+  for (let i = 0; i < 400; i++) {
+    const k = shiftDayKey(a.todayKey, -i);
+    if (k < a.firstKey) break;
+    // A day with a logged prayer counts even on a rest day.
+    if (a.loggedKeys.has(k)) { streak += 1; continue; }
+    if (a.restKeys.has(k)) continue;
+    if (i === 0) continue;
+    break;
+  }
+  return streak;
+}
+
 /** Collapse repeated open rest intervals into the earliest one. Closed intervals are untouched. */
 export function normalizeRest(rest: RestInterval[]): RestInterval[] {
   let openSeen = false;
@@ -43,6 +127,7 @@ export function upsertRecord(records: PrayerRecord[], r: PrayerRecord, now: numb
   if (i < 0) return { records: [...records, r], result: 'added' };
   const old = records[i];
   const next = [...records];
+  // Timing fields (delayMin, timing, timingFactor, engineVersion) come from `old` and are never recomputed.
   next[i] = {
     ...old,
     congregation: r.congregation,
@@ -98,6 +183,7 @@ export function buildMultiDayWindows(days: DayLike[]): Array<{ dayKey: string; p
       isha: next ? next.times.fajr : d.times.fajr + 86400000,
     };
     (['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const).forEach((prayer) => {
+      if (!Number.isFinite(d.times[prayer]) || !Number.isFinite(ends[prayer])) return;
       out.push({ dayKey: d.dateKey, prayer, start: d.times[prayer], end: ends[prayer] });
     });
   });

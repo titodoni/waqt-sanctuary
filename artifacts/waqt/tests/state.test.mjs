@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dedupeFocusLog, dedupeRecords, filterPendingNativeWindows, mergePersistedSettings, normalizeRest, overlapsRest, selectActiveWindow, buildMultiDayWindows, toggleRest, upsertRecord } from '../lib/state.ts';
+import { dedupeFocusLog, dedupeRecords, filterPendingNativeWindows, mergePersistedSettings, normalizeRest, overlapsRest, selectActiveWindow, buildMultiDayWindows, callMinutesLeft, toggleRest, upsertRecord, classifyTiming, migrateRecords, recordKind, isAtTheCall, shiftDayKey, computeStreak } from '../lib/state.ts';
 import { buildOverpassQuery, parseOverpassMosques } from '../lib/overpass.ts';
 import { inferMethodForCoords } from '../lib/cities.ts';
 
@@ -144,4 +144,129 @@ test('buildMultiDayWindows spans days and chains Isha to the next Fajr', () => {
   assert.equal(isha1.end, 24 * H + 5 * H);
   assert.equal(w.find((x) => x.dayKey === 'd2' && x.prayer === 'isha').end, 24 * H + 5 * H + 24 * H);
   assert.equal(selectActiveWindow(w.map((x) => ({ key: x.prayer, start: x.start, end: x.end })), 1, 24 * H + 13 * H)?.key, 'dhuhr');
+});
+
+// ---- timing engine ----
+const M = 60000;
+const ADHAN = 1_000_000_000_000;
+const END = ADHAN + 180 * M;
+const ct = (min, extra = {}) => classifyTiming({ adhan: ADHAN, windowEnd: END, startedAt: ADHAN + min * M, congregation: 'solo', place: 'home', ...extra });
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
+
+test('classifyTiming table: 0/5/15/30/30.01/120 minutes', () => {
+  const rows = [[0, 1, 'first'], [5, 0.85, 'first'], [15, 0.55, 'onTime'], [30, 0.1, 'onTime'], [30.01, 0, 'late'], [120, 0, 'late']];
+  for (const [min, factor, timing] of rows) {
+    const r = ct(min);
+    near(r.timingFactor, factor);
+    assert.equal(r.timing, timing, `min ${min}`);
+    near(r.delayMin, min);
+  }
+});
+
+test('classifyTiming clamps negative delay to 0', () => {
+  const r = ct(-3);
+  assert.equal(r.delayMin, 0);
+  assert.equal(r.timingFactor, 1);
+});
+
+test('Isha 19:00 logged at 21:00 is late with factor 0', () => {
+  const a = Date.UTC(2026, 11, 7, 19, 0);
+  const r = classifyTiming({ adhan: a, windowEnd: a + 600 * M, startedAt: a + 120 * M, congregation: 'solo', place: 'home' });
+  assert.equal(r.timing, 'late');
+  assert.equal(r.timingFactor, 0);
+  assert.equal(r.delayMin, 120);
+});
+
+test('short window scales the 30 minutes over the window length', () => {
+  const short = (min) => classifyTiming({ adhan: ADHAN, windowEnd: ADHAN + 10 * M, startedAt: ADHAN + min * M, congregation: 'solo', place: 'home' });
+  near(short(0).timingFactor, 1);
+  near(short(5).timingFactor, 0.55);
+  assert.ok(Math.abs(short(10 - 0.001).timingFactor - 0.1) < 1e-3);
+  assert.equal(short(10).timing, 'late'); // at window end: outside
+  assert.equal(short(10).timingFactor, 0);
+});
+
+test('masjid + jamaah keeps factor 1 inside the window, not after it', () => {
+  const m = { congregation: 'jamaah', place: 'masjid' };
+  const r = ct(25, m);
+  assert.equal(r.timingFactor, 1);
+  assert.equal(r.timing, 'onTime');
+  assert.equal(ct(2, m).timing, 'first');
+  const out = ct(181, m);
+  assert.equal(out.timingFactor, 0);
+  assert.equal(out.timing, 'late');
+  assert.ok(ct(25, { congregation: 'jamaah', place: 'home' }).timingFactor < 1);
+});
+
+test('jumuah keeps factor 1 inside the window', () => {
+  assert.equal(ct(20, { jumuah: true }).timingFactor, 1);
+  assert.equal(ct(20, { jumuah: true }).timing, 'onTime');
+  assert.equal(ct(200, { jumuah: true }).timingFactor, 0);
+});
+
+test('migration marks old records engineVersion 1, shown as prayed, points kept', () => {
+  const [m] = migrateRecords([original]);
+  assert.equal(m.engineVersion, 1);
+  assert.equal(m.points, 10);
+  assert.equal(recordKind(m), 'prayed');
+  assert.equal(isAtTheCall(m), false);
+  const v2 = { ...original, engineVersion: 2, timing: 'first' };
+  assert.equal(migrateRecords([v2])[0], v2);
+  assert.equal(isAtTheCall(v2), true);
+  assert.equal(isAtTheCall({ ...v2, timing: 'late' }), false);
+  assert.equal(isAtTheCall({ ...v2, timing: 'logged' }), false);
+});
+
+test('re-check-in never recomputes stored timing', () => {
+  const v2 = { ...original, engineVersion: 2, timing: 'late', timingFactor: 0, delayMin: 45, onTime: false, points: 0 };
+  const saved = upsertRecord([v2], { ...v2, timing: 'first', timingFactor: 1, delayMin: 0, engineVersion: 2, onTime: true, points: 40 }, 500);
+  const r = saved.records[0];
+  assert.equal(r.timing, 'late');
+  assert.equal(r.timingFactor, 0);
+  assert.equal(r.delayMin, 45);
+  assert.equal(r.points, 0);
+});
+
+test('shiftDayKey is timezone independent', () => {
+  assert.equal(shiftDayKey('2026-03-01', -1), '2026-02-28');
+  assert.equal(shiftDayKey('2026-12-31', 1), '2027-01-01');
+});
+
+test('streak: 30-min-late (any timing) prayers keep the streak', () => {
+  const loggedKeys = new Set(['2026-12-07', '2026-12-06', '2026-12-05']);
+  assert.equal(computeStreak({ todayKey: '2026-12-07', firstKey: '2026-12-01', loggedKeys, restKeys: new Set() }), 3);
+});
+
+test('streak: rest days are protected, today without record does not break', () => {
+  const base = { firstKey: '2026-12-01', loggedKeys: new Set(['2026-12-06', '2026-12-04']) };
+  assert.equal(computeStreak({ ...base, todayKey: '2026-12-07', restKeys: new Set(['2026-12-05']) }), 2);
+  assert.equal(computeStreak({ ...base, todayKey: '2026-12-07', restKeys: new Set() }), 1);
+  // a prayer logged on a rest day still counts
+  assert.equal(computeStreak({ ...base, todayKey: '2026-12-07', restKeys: new Set(['2026-12-06']) }), 1);
+});
+
+test('streak uses record dayKey from another timezone (today key ahead of device)', () => {
+  // Record logged in a UTC+14 place (dayKey 12-08) while todayKey from the same civil clock is 12-08.
+  const loggedKeys = new Set(['2026-12-08', '2026-12-07']);
+  assert.equal(computeStreak({ todayKey: '2026-12-08', firstKey: '2026-12-07', loggedKeys, restKeys: new Set() }), 2);
+  // firstKey earlier than device first-use is irrelevant; a key before firstKey stops the walk
+  assert.equal(computeStreak({ todayKey: '2026-12-08', firstKey: '2026-12-08', loggedKeys, restKeys: new Set() }), 1);
+});
+
+test('callMinutesLeft counts down the 30-minute span, shortens for short windows, null outside', () => {
+  const M = 60000;
+  assert.equal(callMinutesLeft(0, 120 * M, -1), null);
+  assert.equal(callMinutesLeft(0, 120 * M, 0), 30);
+  assert.equal(callMinutesLeft(0, 120 * M, 10 * M + 1), 20);
+  assert.equal(callMinutesLeft(0, 120 * M, 30 * M), null);
+  assert.equal(callMinutesLeft(0, 20 * M, 5 * M), 15);
+  assert.equal(callMinutesLeft(NaN, 20 * M, 5 * M), null);
+});
+
+test('buildMultiDayWindows skips windows with unknown times', () => {
+  const H = 3600_000;
+  const d = { dateKey: 'd', times: { fajr: 5 * H, sunrise: 6 * H, dhuhr: NaN, asr: 15 * H, maghrib: 18 * H, isha: 19 * H } };
+  const w = buildMultiDayWindows([d]);
+  assert.equal(w.some((x) => x.prayer === 'dhuhr'), false);
+  assert.equal(w.some((x) => x.prayer === 'asr'), true);
 });

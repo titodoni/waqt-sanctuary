@@ -51,7 +51,7 @@ export default function StatsScreen() {
                 <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('sanctuary')}</T>
                 <View style={styles.grid}>
                   {s.grid.map((d) => {
-                    const a = d.onTime / 5;
+                    const a = d.logged / 5;
                     const on = sel?.key === d.key;
                     return (
                       <Pressable
@@ -61,8 +61,8 @@ export default function StatsScreen() {
                         accessibilityRole="button"
                         accessibilityLabel={localDate(d.date, settings.lang)}
                         style={[styles.cell, {
-                          backgroundColor: d.excused ? c.secondary : d.onTime ? c.primary : c.muted,
-                          opacity: d.inactive ? 0.35 : d.excused ? 1 : d.onTime ? 0.3 + a * 0.7 : 1,
+                          backgroundColor: d.excused ? c.secondary : d.logged ? c.primary : c.muted,
+                          opacity: d.inactive ? 0.35 : d.excused ? 1 : d.logged ? 0.3 + a * 0.7 : 1,
                           borderColor: on ? c.foreground : d.isToday ? c.primary : d.excused ? c.sage : 'transparent',
                           borderStyle: d.excused && !on ? 'dashed' : 'solid',
                         }]}
@@ -85,9 +85,9 @@ export default function StatsScreen() {
                           const st = sel.prayers[p];
                           return (
                             <View key={p} style={styles.detailItem}>
-                              <View style={[styles.detailDot, { backgroundColor: st === 'onTime' ? c.primary : st === 'late' ? c.faint : 'transparent', borderColor: st ? 'transparent' : c.border }]} />
+                              <View style={[styles.detailDot, { backgroundColor: st === 'onTime' ? c.primary : st === 'late' || st === 'prayed' ? c.faint : 'transparent', borderColor: st ? 'transparent' : c.border }]} />
                               <T variant="small" color={c.foreground} style={{ fontSize: 12, textAlign: 'center' }} numberOfLines={1}>{t(p)}</T>
-                              <T variant="small" style={{ fontSize: 12, textAlign: 'center' }} numberOfLines={1}>{st === 'onTime' ? t('onTimeShort') : st === 'late' ? t('lateShort') : t('noneShort')}</T>
+                              <T variant="small" style={{ fontSize: 12, textAlign: 'center' }} numberOfLines={1}>{st === 'onTime' ? t('onTimeShort') : st === 'late' ? t('lateShort') : st === 'prayed' ? t('prayedShort') : t('noneShort')}</T>
                             </View>
                           );
                         })}

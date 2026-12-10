@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { JAKARTA, PrayerKey } from '@/lib/prayer';
 import { Lang, makeT, TFn } from '@/lib/i18n';
-import { dedupeRecords, mergePersistedSettings, normalizeRest, toggleRest, upsertRecord } from '@/lib/state';
+import { dedupeRecords, migrateRecords, mergePersistedSettings, normalizeRest, toggleRest, upsertRecord } from '@/lib/state';
 
 export type Gender = 'brother' | 'sister' | 'skip';
 export type Theme = 'dark' | 'light';
@@ -40,6 +40,11 @@ export interface PrayerRecord {
   jumuah?: boolean;
   startedAt?: number;
   updatedAt?: number;
+  /** Engine v2 fields. Absent on legacy records (engineVersion 1 after migration). */
+  delayMin?: number | null;
+  timing?: 'first' | 'onTime' | 'late' | 'logged';
+  timingFactor?: number;
+  engineVersion?: 1 | 2;
 }
 
 export interface Snooze { id: string; dayKey: string; prayer: PrayerKey; reason: SnoozeReason; at: number; until: number }
@@ -130,7 +135,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           try {
             const p = JSON.parse(raw) as Partial<Persisted>;
             const d = defaults();
-            const records = dedupeRecords(p.records ?? []);
+            const records = migrateRecords(dedupeRecords(p.records ?? []));
             const rest = normalizeRest(p.rest ?? []);
             const settings = mergePersistedSettings(
               d.settings as unknown as Record<string, unknown>,
