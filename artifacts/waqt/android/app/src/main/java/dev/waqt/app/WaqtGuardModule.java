@@ -361,6 +361,22 @@ public class WaqtGuardModule extends ReactContextBaseJavaModule {
     }
 
     @ReactMethod
+    public void showSettingsHint(String text, int seconds, String theme, Promise promise) {
+        try {
+            WaqtSettingsHint.show(getReactApplicationContext(), text, seconds, !"light".equals(theme));
+            promise.resolve(null);
+        } catch (Exception e) {
+            promise.reject("SETTINGS_HINT_ERROR", e);
+        }
+    }
+
+    @ReactMethod
+    public void dismissSettingsHint(Promise promise) {
+        WaqtSettingsHint.dismiss();
+        promise.resolve(null);
+    }
+
+    @ReactMethod
     public void openExactAlarmSettings(Promise promise) {
         try {
             Context ctx = getReactApplicationContext();

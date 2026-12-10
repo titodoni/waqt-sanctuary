@@ -32,6 +32,9 @@ interface WaqtGuardNative {
   setReminderEnabled(prayerKey: string, enabled: boolean): Promise<void>;
   getReminderState(): Promise<ReminderState>;
   openExactAlarmSettings(): Promise<void>;
+  /** Small bottom pill over Android Settings (needs the overlay permission). Text comes from the app only. */
+  showSettingsHint(text: string, seconds: number, theme: string): Promise<void>;
+  dismissSettingsHint(): Promise<void>;
 }
 
 export interface ReminderState {
@@ -81,6 +84,8 @@ export const WaqtGuard: WaqtGuardNative = nativeModule ?? {
     return { enabled: { fajr: true, dhuhr: true, asr: true, maghrib: true, isha: true }, exactAlarm: false };
   },
   async openExactAlarmSettings() {},
+  async showSettingsHint() {},
+  async dismissSettingsHint() {},
 };
 
 type NativeWindowInput = { dayKey: string; prayer: string; start: number; end: number };

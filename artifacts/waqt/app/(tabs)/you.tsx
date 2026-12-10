@@ -10,24 +10,19 @@ import { hasNativeAndroidGuard, syncNativeGuard, WaqtGuard, type ReminderState, 
 import { Lang, LANG_NAMES } from '@/lib/i18n';
 import { METHODS } from '@/lib/prayer';
 import { haptic } from '@/lib/haptics';
-import { Btn, Card, Chip, F, Segmented, Sheet, SwitchRow, T, useWebInsets } from '@/components/ui';
-import { LocationNotice, MethodSheet } from '@/components/prayer';
+import { Btn, Chip, F, IconBadge, SectionCard, Segmented, Sheet, SwitchRow, T, useWebInsets, type Tone } from '@/components/ui';
+import { LocationNotice, MethodSheet, PRAYER_ICON } from '@/components/prayer';
 import { PlatformNotice } from '@/components/PlatformNotice';
 import { DevToolsSheet } from '@/components/DevTools';
 import { BrandMark } from '@/components/brand/BrandMark';
 
 const APPS = ['Instagram', 'TikTok', 'YouTube', 'X', 'Reddit', 'Snapchat', 'Threads', 'Discord', 'Netflix'];
 
-function Section({ icon, title, children, testID }: { icon: keyof typeof MaterialCommunityIcons.glyphMap; title: string; children: React.ReactNode; testID?: string }) {
-  const c = useColors();
+function Section({ icon, tone, title, children, testID }: { icon: string; tone: Tone; title: string; children: React.ReactNode; testID?: string }) {
   return (
-    <View style={{ gap: 10 }} testID={testID}>
-      <View style={styles.sectionHead}>
-        <MaterialCommunityIcons name={icon} size={16} color={c.primary} />
-        <T variant="title" style={{ fontSize: 18 }}>{title}</T>
-      </View>
-      <Card style={{ gap: 14 }}>{children}</Card>
-    </View>
+    <SectionCard tone={tone} icon={icon} title={title} testID={testID} style={{ gap: 14 }}>
+      {children}
+    </SectionCard>
   );
 }
 
@@ -170,7 +165,7 @@ export default function YouScreen() {
           <T variant="display" style={{ fontSize: 30, flexShrink: 1 }}>{t('youTitle')}</T>
         </View>
 
-        <Section icon="shield-half-full" title={t('sectionShield')} testID="section-shield">
+        <Section icon="shield" tone="sage" title={t('sectionShield')} testID="section-shield">
           {nativeGuard ? (
             <>
               <Pressable
@@ -180,14 +175,14 @@ export default function YouScreen() {
                   router.push({ pathname: '/onboarding', params: { step: 'blocker' } });
                 }}
                 accessibilityRole="button"
-                style={[styles.statusBox, { borderColor: blockerReady ? c.border : c.primary, backgroundColor: c.background }]}
+                style={[styles.statusBox, { borderColor: blockerReady ? c.sage : c.primary, backgroundColor: blockerReady ? c.badgeSage : c.badgeGold }]}
               >
                 <View style={[styles.statusDot, { backgroundColor: blockerReady ? c.sage : c.primary }]} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <T style={{ fontFamily: F.medium }}>{blockerReady ? t('blockerReady') : t('blockerNeedsSetup')}</T>
                   <T variant="small">{blockerReady ? t('blockerReadySub') : t('blockerNeedsSetupSub')}</T>
                 </View>
-                <T variant="small" color={c.primary} style={{ fontFamily: F.bold }}>
+                <T variant="small" color={c.primaryText} style={{ fontFamily: F.bold }}>
                   {blockerReady ? t('blockerReview') : t('blockerFix')}
                 </T>
               </Pressable>
@@ -207,15 +202,18 @@ export default function YouScreen() {
         </Section>
 
         {nativeGuard && reminders ? (
-          <Section icon="bell-outline" title={t('sectionReminders')} testID="section-reminders">
+          <Section icon="bell" tone="gold" title={t('sectionReminders')} testID="section-reminders">
             <T variant="small">{t('remindersNote')}</T>
             {REMINDER_KEYS.map((k) => (
-              <View key={k} style={{ minHeight: 44, justifyContent: 'center' }}>
+              <View key={k} style={{ minHeight: 48, flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 12 }}>
+                <MaterialCommunityIcons name={PRAYER_ICON[k]} size={22} color={reminders.enabled[k] ? c.primaryText : c.textSoft} />
+                <View style={{ flex: 1 }}>
                 <SwitchRow testID={`reminder-${k}`} title={t(k)} value={reminders.enabled[k]}
                   onChange={(v) => {
                     setReminders((r) => (r ? { ...r, enabled: { ...r.enabled, [k]: v } } : r));
                     WaqtGuard.setReminderEnabled(k, v).catch(() => refreshPerms());
                   }} />
+                </View>
               </View>
             ))}
             {!reminders.exactAlarm ? (
@@ -228,7 +226,7 @@ export default function YouScreen() {
           </Section>
         ) : null}
 
-        <Section icon="compass-outline" title={t('sectionSetup')} testID="section-setup">
+        <Section icon="map-pin" tone="gold" title={t('sectionSetup')} testID="section-setup">
           <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('nameOptional')}</T>
           <TextInput
             testID="you-name-input"
@@ -237,7 +235,7 @@ export default function YouScreen() {
             placeholder={t('namePlaceholder')}
             placeholderTextColor={c.faint}
             maxLength={40}
-            style={[styles.input, { color: c.foreground, borderColor: c.border, backgroundColor: c.background, fontFamily: isRTL ? F.arabic : F.body, textAlign: isRTL ? 'right' : 'left' }]}
+            style={[styles.input, { color: c.foreground, borderColor: c.border, backgroundColor: c.card, fontFamily: isRTL ? F.arabic : F.body, textAlign: isRTL ? 'right' : 'left' }]}
           />
           <Divider />
           <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('identity')}</T>
@@ -258,7 +256,7 @@ export default function YouScreen() {
               <T variant="small">{t('method')}</T>
               <T style={{ writingDirection: 'ltr', textAlign: isRTL ? 'right' : 'left' }}>{methodName}</T>
             </View>
-            <Feather name={chev} size={18} color={c.mutedForeground} />
+            <Feather name={chev} size={18} color={c.textSoft} />
           </Pressable>
           <Divider />
           <Pressable
@@ -270,16 +268,16 @@ export default function YouScreen() {
             style={[styles.linkRow, { minHeight: 44 }]}
             accessibilityRole="button"
           >
-            <Feather name="book-open" size={16} color={c.primary} />
+            <IconBadge tone="gold" icon="book-open" />
             <View style={{ flex: 1 }}>
               <T>{t('openSetupGuide')}</T>
               <T variant="small">{t('openSetupGuideSub')}</T>
             </View>
-            <Feather name={chev} size={18} color={c.mutedForeground} />
+            <Feather name={chev} size={18} color={c.textSoft} />
           </Pressable>
         </Section>
 
-        <Section icon="notebook-outline" title={t('journal')} testID="section-muhasabah">
+        <Section icon="edit-3" tone="amber" title={t('journal')} testID="section-muhasabah">
           <View style={styles.noteInputRow}>
             <TextInput
               testID="journal-input"
@@ -289,7 +287,7 @@ export default function YouScreen() {
               placeholderTextColor={c.faint}
               returnKeyType="done"
               onSubmitEditing={() => { if (draft.trim()) { addNote(draft.trim(), null); setDraft(''); } }}
-              style={[styles.input, { color: c.foreground, borderColor: c.border, backgroundColor: c.background, fontFamily: isRTL ? F.arabic : F.body, textAlign: isRTL ? 'right' : 'left' }]}
+              style={[styles.input, { color: c.foreground, borderColor: c.border, backgroundColor: c.card, fontFamily: isRTL ? F.arabic : F.body, textAlign: isRTL ? 'right' : 'left' }]}
             />
             <Btn label={t('add')} disabled={!draft.trim()} onPress={() => { addNote(draft.trim(), null); setDraft(''); }} testID="journal-add" style={{ minHeight: 46 }} />
           </View>
@@ -300,13 +298,13 @@ export default function YouScreen() {
                 <T variant="small">{new Date(n.at).toLocaleDateString(settings.lang === 'ar' ? 'ar' : settings.lang)}{n.prayer ? ` · ${t(n.prayer)}` : ''}</T>
               </View>
               <Pressable testID={`note-delete-${n.id}`} hitSlop={12} accessibilityLabel={t('delete')} onPress={() => { haptic.tap(); deleteNote(n.id); }} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
-                <Feather name="trash-2" size={16} color={c.mutedForeground} />
+                <Feather name="trash-2" size={16} color={c.textSoft} />
               </Pressable>
             </View>
           ))}
         </Section>
 
-        <Section icon="tune-variant" title={t('sectionApp')} testID="section-app">
+        <Section icon="sliders" tone="moon" title={t('sectionLook')} testID="section-app">
           <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('language')}</T>
           <View style={styles.wrap}>
             {(Object.keys(LANG_NAMES) as Lang[]).map((l) => (
@@ -316,22 +314,23 @@ export default function YouScreen() {
           <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('theme')}</T>
           <Segmented testID="theme" value={settings.theme} onChange={(v) => updateSettings({ theme: v })}
             options={[{ key: 'dark', label: t('themeDark') }, { key: 'light', label: t('themeLight') }]} />
-          <Divider />
+        </Section>
+
+        <Section icon="send" tone="gold" title={t('invite')} testID="section-invite">
           <Pressable testID="invite" onPress={invite} style={[styles.linkRow, { minHeight: 44 }]} accessibilityRole="button">
-            <Feather name="share" size={15} color={c.mutedForeground} />
             <View style={{ flex: 1 }}>
-              <T>{t('invite')}</T>
               <T variant="small">{t('inviteNote')}</T>
             </View>
+            <Feather name="share" size={18} color={c.primaryText} />
           </Pressable>
         </Section>
 
-        <Section icon="lock-outline" title={t('privacy')} testID="section-privacy">
+        <Section icon="lock" tone="moon" title={t('privacy')} testID="section-privacy">
           <T variant="small">{t('privacyNote')}</T>
           {nativeGuard ? (
             <View style={{ gap: 8 }}>
               <Btn kind="outline" label={t('saveToDevice')} onPress={doSaveToDevice} testID="export-save-device" icon={<Feather name="save" size={16} color={c.foreground} />} />
-              <Btn kind="ghost" label={t('shareExport')} onPress={doExport} testID="export-data" icon={<Feather name="share-2" size={15} color={c.mutedForeground} />} />
+              <Btn kind="ghost" label={t('shareExport')} onPress={doExport} testID="export-data" icon={<Feather name="share-2" size={15} color={c.textSoft} />} />
             </View>
           ) : (
             <Btn kind="outline" label={t('exportData')} onPress={doExport} testID="export-data" icon={<Feather name="download" size={16} color={c.foreground} />} />
@@ -342,7 +341,7 @@ export default function YouScreen() {
           {exportState === 'error' ? (
             <View style={styles.linkRow} testID="export-error">
               <T variant="small" color={c.destructive} style={{ flex: 1 }}>{t('exportFail')}</T>
-              <Pressable onPress={doExport} hitSlop={12} style={{ minHeight: 44, justifyContent: 'center' }}><T variant="small" color={c.primary} style={{ fontFamily: F.bold }}>{t('retry')}</T></Pressable>
+              <Pressable onPress={doExport} hitSlop={12} style={{ minHeight: 44, justifyContent: 'center' }}><T variant="small" color={c.primaryText} style={{ fontFamily: F.bold }}>{t('retry')}</T></Pressable>
             </View>
           ) : null}
           <Btn kind="ghost" label={t('clearData')} onPress={() => setClearOpen(true)} testID="clear-data" />

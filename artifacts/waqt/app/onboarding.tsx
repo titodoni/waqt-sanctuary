@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, AppState, Easing, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Animated, AppState, Easing, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -7,14 +7,15 @@ import { Gender, Theme, useApp } from '@/context/AppContext';
 import { useColors } from '@/hooks/useColors';
 import { useLocationSync } from '@/hooks/useLocationSync';
 import { CITY_PRESETS, inferMethodForCoords } from '@/lib/cities';
-import { Lang, LANG_NAMES } from '@/lib/i18n';
+import { Lang, LANG_NAMES, type AnyKey } from '@/lib/i18n';
 import { APK_URL } from '@/lib/links';
 import { hasNativeAndroidGuard, syncNativeGuard, WaqtGuard, type WaqtGuardPermissions } from '@/lib/nativeGuard';
 import { METHOD_SHORT, METHODS } from '@/lib/prayer';
 import { haptic } from '@/lib/haptics';
-import { Btn, Card, Chip, dirProps, F, FadeIn, ND, Segmented, T, useWebInsets } from '@/components/ui';
+import { Btn, Chip, dirProps, F, FadeIn, IconBadge, ND, Segmented, SectionCard, T, Tag, useWebInsets, type Tone } from '@/components/ui';
 import { AmbientGlow, LocationNotice } from '@/components/prayer';
 import { BrandMark } from '@/components/brand/BrandMark';
+import { Spotlight, useReduceMotion, type ViewHandle } from '@/components/Spotlight';
 
 const APPS: { name: string; icon: keyof typeof MaterialCommunityIcons.glyphMap }[] = [
   { name: 'Instagram', icon: 'instagram' },
@@ -29,7 +30,20 @@ const APPS: { name: string; icon: keyof typeof MaterialCommunityIcons.glyphMap }
 ];
 
 type MainStep = 'welcome' | 'appearance' | 'location' | 'apps' | 'blocker' | 'platform';
-type BlockerSubStep = 0 | 1 | 2 | 3 | 4 | 5; // 0=notif, 1=restricted, 2=overlay, 3=a11y, 4=battery, 5=ready/test
+type BKey = 'notif' | 'restricted' | 'overlay' | 'a11y' | 'battery' | 'alarm' | 'ready';
+
+type BMeta = {
+  title: AnyKey; body: AnyKey; icon: string; tone: Tone;
+  spot: AnyKey; hint: AnyKey | ''; visual: AnyKey;
+};
+const BLOCKER_META: Record<Exclude<BKey, 'ready'>, BMeta> = {
+  notif: { title: 'obNotifTitle', body: 'obNotifBody', icon: 'bell', tone: 'gold', spot: 'obSpotNotif', hint: '', visual: 'obVisualNotif' },
+  restricted: { title: 'obRestrictedTitle', body: 'obRestrictedBody', icon: 'unlock', tone: 'amber', spot: 'obSpotAppInfo', hint: 'obHintRestricted', visual: 'obVisualRestricted' },
+  overlay: { title: 'obOverlayTitle', body: 'obOverlayBody', icon: 'layers', tone: 'gold', spot: 'obSpotOverlay', hint: 'obHintOverlay', visual: 'obVisualOverlay' },
+  a11y: { title: 'obA11yTitle', body: 'obA11yBody', icon: 'eye-off', tone: 'moon', spot: 'obSpotA11y', hint: 'obHintA11y', visual: 'obVisualA11y' },
+  battery: { title: 'obBatteryTitle', body: 'obBatteryBody', icon: 'battery-charging', tone: 'sage', spot: 'obSpotBattery', hint: 'obHintBattery', visual: 'obVisualBattery' },
+  alarm: { title: 'obAlarmTitle', body: 'obAlarmBody', icon: 'clock', tone: 'gold', spot: 'obSpotAlarm', hint: 'obHintAlarm', visual: 'obVisualAlarm' },
+};
 
 export default function OnboardingScreen() {
   const c = useColors();
@@ -38,6 +52,7 @@ export default function OnboardingScreen() {
   const { top, bottom } = useWebInsets();
   const loc = useLocationSync();
   const nativeGuard = hasNativeAndroidGuard();
+  const reduce = useReduceMotion();
 
   const steps: MainStep[] = nativeGuard
     ? ['welcome', 'appearance', 'location', 'apps', 'blocker']
@@ -45,9 +60,16 @@ export default function OnboardingScreen() {
 
   const startIndex = initialStep === 'blocker' && nativeGuard ? steps.indexOf('blocker') : 0;
   const [stepIdx, setStepIdx] = useState(startIndex >= 0 ? startIndex : 0);
-  const [blockerSub, setBlockerSub] = useState<BlockerSubStep>(0);
+  const [blockerSub, setBlockerSub] = useState(0);
   const [triedA11y, setTriedA11y] = useState(false);
   const [testScheduled, setTestScheduled] = useState(false);
+  const [alarmNeeded, setAlarmNeeded] = useState(false);
+  const [exactAlarm, setExactAlarm] = useState(true);
+  const [spotDone, setSpotDone] = useState<Partial<Record<BKey, boolean>>>({});
+  const [celebrate, setCelebrate] = useState<BKey | null>(null);
+  const launchedRef = useRef<BKey | null>(null);
+  const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const targetRef = useRef<ViewHandle>(null);
 
   const [perms, setPerms] = useState<WaqtGuardPermissions>({
     notifications: false,
@@ -58,19 +80,61 @@ export default function OnboardingScreen() {
     lastSyncedAt: 0,
   });
 
+  const bKeys: BKey[] = ['notif', 'restricted', 'overlay', 'a11y', 'battery', ...(alarmNeeded ? (['alarm'] as BKey[]) : []), 'ready'];
+  const bKey: BKey = bKeys[Math.min(blockerSub, bKeys.length - 1)];
+  const bTotal = bKeys.length - 1;
+
   const refreshPerms = useCallback(() => {
     if (!nativeGuard) return;
     WaqtGuard.getPermissions().then(setPerms).catch(() => {});
+    WaqtGuard.getReminderState().then((r) => {
+      setExactAlarm(r.exactAlarm);
+      // Exact alarms need a user grant on Android 12+ only. Once shown, keep the step so it can show its check.
+      if (Platform.OS === 'android' && Number(Platform.Version) >= 31 && !r.exactAlarm) setAlarmNeeded(true);
+    }).catch(() => {});
   }, [nativeGuard]);
 
   useEffect(() => {
     refreshPerms();
     if (!nativeGuard) return;
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') refreshPerms();
+      if (s === 'active') {
+        WaqtGuard.dismissSettingsHint().catch(() => {});
+        refreshPerms();
+      }
     });
     return () => sub.remove();
   }, [nativeGuard, refreshPerms]);
+
+  useEffect(() => () => { if (advanceTimer.current) clearTimeout(advanceTimer.current); }, []);
+
+  const isDone = (k: BKey): boolean => {
+    switch (k) {
+      case 'notif': return perms.notifications;
+      case 'overlay': return perms.overlay;
+      case 'a11y': return perms.accessibility;
+      case 'battery': return perms.batteryIgnored;
+      case 'alarm': return exactAlarm;
+      default: return false;
+    }
+  };
+
+  // Back from Android Settings with the setting granted: show a check, then move on.
+  useEffect(() => {
+    if (steps[stepIdx] !== 'blocker') return;
+    const k = bKeys[blockerSub];
+    if (launchedRef.current === k && isDone(k)) {
+      launchedRef.current = null;
+      haptic.success();
+      setCelebrate(k);
+      if (advanceTimer.current) clearTimeout(advanceTimer.current);
+      advanceTimer.current = setTimeout(() => {
+        setCelebrate(null);
+        setBlockerSub((s) => s + 1);
+      }, reduce ? 500 : 1000);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [perms, exactAlarm, blockerSub, stepIdx]);
 
   // Auto-select regional method whenever GPS updates coordinates during onboarding
   const prevGpsRef = useRef<number | null>(settings.location.updatedAt);
@@ -86,21 +150,23 @@ export default function OnboardingScreen() {
     }
   }, [settings.location, updateSettings]);
 
-  // Gentle breathing halo for the welcome lamp
+  // Gentle breathing halo for the welcome mark (the one looping element; static under reduced motion)
   const breathe = useRef(new Animated.Value(0)).current;
   useEffect(() => {
+    if (reduce) { breathe.setValue(0.5); return; }
     const loop = Animated.loop(Animated.sequence([
       Animated.timing(breathe, { toValue: 1, duration: 3000, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
       Animated.timing(breathe, { toValue: 0, duration: 3000, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
     ]));
     loop.start();
     return () => loop.stop();
-  }, [breathe]);
+  }, [breathe, reduce]);
 
   const currentStep = steps[stepIdx] ?? 'welcome';
 
   const finish = () => {
     haptic.success();
+    WaqtGuard.dismissSettingsHint().catch(() => {});
     updateSettings({ onboarded: true });
     syncNativeGuard({ ...settings, onboarded: true });
     router.replace('/(tabs)');
@@ -118,7 +184,7 @@ export default function OnboardingScreen() {
   const goBack = () => {
     haptic.tap();
     if (currentStep === 'blocker' && blockerSub > 0) {
-      setBlockerSub((s) => (s - 1) as BlockerSubStep);
+      setBlockerSub((s) => s - 1);
       return;
     }
     if (stepIdx > 0) {
@@ -126,6 +192,19 @@ export default function OnboardingScreen() {
     } else if (settings.onboarded) {
       router.replace('/(tabs)');
     }
+  };
+
+  const nextSub = () => setBlockerSub((s) => Math.min(s + 1, bKeys.length - 1));
+
+  /** Open an Android Settings page: hide the coach mark, remember what we launched, hint only if overlay is already granted. */
+  const launch = (k: Exclude<BKey, 'ready'>, open: () => Promise<void>) => {
+    launchedRef.current = k;
+    setSpotDone((s) => ({ ...s, [k]: true }));
+    const meta = BLOCKER_META[k];
+    if (perms.overlay && meta.hint) {
+      WaqtGuard.showSettingsHint(t(meta.hint), 25, settings.theme).catch(() => {});
+    }
+    void open().catch(() => {});
   };
 
   const toggleApp = (name: string) => {
@@ -159,6 +238,8 @@ export default function OnboardingScreen() {
 
   const methodShort = METHOD_SHORT[settings.method] ?? METHODS.find((m) => m.id === settings.method)?.name ?? `#${settings.method}`;
   const canOfferApk = Platform.OS === 'web' || Platform.OS === 'android';
+  const ready = perms.overlay && perms.accessibility;
+  const showSpot = currentStep === 'blocker' && bKey !== 'ready' && !isDone(bKey) && !spotDone[bKey] && !celebrate;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }} testID="onboarding-screen">
@@ -202,7 +283,7 @@ export default function OnboardingScreen() {
           accessibilityRole="button"
           style={styles.topBtn}
         >
-          <T variant="small" color={c.mutedForeground} style={{ fontFamily: F.medium }}>
+          <T variant="small" color={c.textSoft} style={{ fontFamily: F.medium }}>
             {t('skip')}
           </T>
         </Pressable>
@@ -216,22 +297,18 @@ export default function OnboardingScreen() {
         {/* STEP 1: WELCOME */}
         {currentStep === 'welcome' ? (
           <FadeIn key="ob-welcome" style={{ flex: 1, gap: 20, justifyContent: 'space-between' }}>
-            <View style={{ gap: 16, alignItems: 'center', paddingTop: 18 }}>
-              <View style={styles.emblemWrap}>
-                <Animated.View
-                  style={[
-                    styles.emblemHalo,
-                    {
-                      backgroundColor: c.primary,
-                      opacity: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.1, 0.24] }),
-                      transform: [{ scale: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.88, 1.14] }) }],
-                    },
-                  ]}
-                />
-                <View style={[styles.emblemCore, { backgroundColor: c.card, borderColor: c.border }]}>
-                  <BrandMark size="md" />
+            <View style={{ gap: 14, alignItems: 'center', paddingTop: 10 }}>
+              <Animated.View
+                style={{
+                  width: 132, height: 132, alignItems: 'center', justifyContent: 'center',
+                  opacity: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }),
+                  transform: [{ scale: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1.08] }) }],
+                }}
+              >
+                <View style={{ transform: [{ scale: 1.3 }] }}>
+                  <BrandMark size="lg" halo />
                 </View>
-              </View>
+              </Animated.View>
 
               <View {...(dirProps(false) as object)}>
                 <T variant="display" style={{ fontSize: 38, lineHeight: 44, fontFamily: F.display, letterSpacing: -0.8, writingDirection: 'ltr', textAlign: 'center' }}>
@@ -247,11 +324,13 @@ export default function OnboardingScreen() {
               </T>
             </View>
 
-            <View style={{ gap: 10 }}>
-              <PromiseRow icon="shield" title={t('obPromise1Title')} body={t('obPromise1Body')} />
-              <PromiseRow icon="lock" title={t('obPromise2Title')} body={t('obPromise2Body')} />
-              <PromiseRow icon="heart" title={t('obPromise3Title')} body={t('obPromise3Body')} />
-            </View>
+            <SectionCard tone="gold" style={{ gap: 14 }}>
+              <PromiseRow tone="gold" icon="pause-circle" title={t('obPromise1Title')} body={t('obPromise1Body')} />
+              <Divider />
+              <PromiseRow tone="sage" icon="lock" title={t('obPromise2Title')} body={t('obPromise2Body')} />
+              <Divider />
+              <PromiseRow tone="moon" icon="heart" title={t('obPromise3Title')} body={t('obPromise3Body')} />
+            </SectionCard>
 
             <View style={{ gap: 10, paddingTop: 6 }}>
               <Btn testID="ob-start" label={t('obContinue')} onPress={goNext} />
@@ -262,7 +341,7 @@ export default function OnboardingScreen() {
           </FadeIn>
         ) : null}
 
-        {/* STEP 2: LANGUAGE & THEME */}
+        {/* STEP 2: LANGUAGE & LOOK */}
         {currentStep === 'appearance' ? (
           <FadeIn key="ob-appearance" style={{ flex: 1, gap: 18, justifyContent: 'space-between' }}>
             <View style={{ gap: 18 }}>
@@ -271,52 +350,36 @@ export default function OnboardingScreen() {
                 <T variant="small" style={{ lineHeight: 20 }}>{t('obAppearanceSub')}</T>
               </View>
 
-              <View style={{ gap: 10 }}>
-                <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('language')}</T>
-                <View style={styles.langGrid}>
-                  {(Object.keys(LANG_NAMES) as Lang[]).map((l) => {
-                    const active = settings.lang === l;
-                    return (
-                      <Pressable
-                        key={l}
-                        testID={`ob-lang-${l}`}
-                        onPress={() => { haptic.tap(); updateSettings({ lang: l }); }}
-                        accessibilityRole="button"
-                        style={[
-                          styles.langCard,
-                          {
-                            borderColor: active ? c.primary : c.border,
-                            backgroundColor: active ? c.primarySoft : c.card,
-                          },
-                        ]}
-                      >
-                        <T style={{ fontFamily: F.medium, color: active ? c.accentForeground : c.foreground }}>
-                          {LANG_NAMES[l]}
-                        </T>
-                        {active ? <Feather name="check" size={16} color={c.primary} /> : null}
-                      </Pressable>
-                    );
-                  })}
+              <SectionCard tone="moon" icon="globe" title={t('language')}>
+                <View style={styles.wrap}>
+                  {(Object.keys(LANG_NAMES) as Lang[]).map((l) => (
+                    <Chip
+                      key={l}
+                      testID={`ob-lang-${l}`}
+                      label={LANG_NAMES[l]}
+                      active={settings.lang === l}
+                      onPress={() => updateSettings({ lang: l })}
+                    />
+                  ))}
                 </View>
-              </View>
+              </SectionCard>
 
-              <View style={{ gap: 10 }}>
-                <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('theme')}</T>
+              <SectionCard tone="gold" icon="sun" title={t('theme')}>
                 <View style={styles.themeRow}>
-                  <ThemePreviewCard
+                  <LookTile
                     mode="dark"
                     title={t('themeDark')}
                     active={settings.theme === 'dark'}
                     onPress={() => { haptic.tap(); updateSettings({ theme: 'dark' }); }}
                   />
-                  <ThemePreviewCard
+                  <LookTile
                     mode="light"
                     title={t('themeLight')}
                     active={settings.theme === 'light'}
                     onPress={() => { haptic.tap(); updateSettings({ theme: 'light' }); }}
                   />
                 </View>
-              </View>
+              </SectionCard>
             </View>
 
             <Btn testID="ob-appearance-next" label={t('obContinue')} onPress={goNext} />
@@ -332,7 +395,7 @@ export default function OnboardingScreen() {
                 <T variant="small" style={{ lineHeight: 20 }}>{t('obLocationSub')}</T>
               </View>
 
-              <Card style={{ gap: 12 }}>
+              <SectionCard tone="gold" icon="map-pin" title={t('location')}>
                 <View style={styles.rowBetween}>
                   <View style={{ flex: 1, gap: 2 }}>
                     <T style={{ fontFamily: F.medium }}>
@@ -348,6 +411,7 @@ export default function OnboardingScreen() {
                     testID="ob-sync-gps"
                     label={loc.status === 'syncing' ? t('syncing') : t('syncGps')}
                     active
+                    icon={<Feather name="navigation" size={14} color={c.primaryForeground} />}
                     onPress={loc.sync}
                   />
                 </View>
@@ -376,9 +440,9 @@ export default function OnboardingScreen() {
                     );
                   })}
                 </View>
-              </Card>
+              </SectionCard>
 
-              <Card style={{ gap: 12 }}>
+              <SectionCard tone="moon" icon="user" title={t('identity')}>
                 <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('nameOptional')}</T>
                 <TextInput
                   testID="ob-name-input"
@@ -398,8 +462,6 @@ export default function OnboardingScreen() {
                     },
                   ]}
                 />
-
-                <T variant="small" color={c.foreground} style={{ fontFamily: F.medium, marginTop: 4 }}>{t('identity')}</T>
                 <Segmented
                   testID="ob-identity"
                   value={settings.gender}
@@ -411,7 +473,7 @@ export default function OnboardingScreen() {
                   ]}
                 />
                 <T variant="small">{t('identityNote')}</T>
-              </Card>
+              </SectionCard>
             </View>
 
             <Btn testID="ob-location-next" label={t('obContinue')} onPress={goNext} />
@@ -427,42 +489,37 @@ export default function OnboardingScreen() {
                 <T variant="small" style={{ lineHeight: 20 }}>{t('obAppsSub')}</T>
               </View>
 
-              <View style={styles.appGrid}>
-                {APPS.map((app) => {
+              <SectionCard tone="gold" style={{ gap: 4 }}>
+                {APPS.map((app, i) => {
                   const active = settings.blockedApps.includes(app.name);
                   return (
-                    <Pressable
-                      key={app.name}
-                      testID={`ob-app-${app.name}`}
-                      onPress={() => toggleApp(app.name)}
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked: active }}
-                      style={[
-                        styles.appTile,
-                        {
-                          borderColor: active ? c.primary : c.border,
-                          backgroundColor: active ? c.primarySoft : c.card,
-                        },
-                      ]}
-                    >
-                      <MaterialCommunityIcons
-                        name={app.icon}
-                        size={20}
-                        color={active ? c.primary : c.mutedForeground}
-                      />
-                      <T variant="small" color={c.foreground} style={{ flex: 1, fontFamily: F.medium }}>
-                        {app.name}
-                      </T>
-                      <Feather
-                        name={active ? 'check-circle' : 'circle'}
-                        size={16}
-                        color={active ? c.primary : c.faint}
-                      />
-                    </Pressable>
+                    <View key={app.name}>
+                      {i > 0 ? <Divider /> : null}
+                      <Pressable
+                        testID={`ob-app-${app.name}`}
+                        onPress={() => toggleApp(app.name)}
+                        accessibilityRole="switch"
+                        accessibilityLabel={app.name}
+                        accessibilityState={{ checked: active }}
+                        style={[styles.appRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}
+                      >
+                        <MaterialCommunityIcons name={app.icon} size={22} color={active ? c.primaryText : c.textSoft} />
+                        <T style={{ flex: 1, fontFamily: F.medium }}>{app.name}</T>
+                        <Switch
+                          value={active}
+                          onValueChange={() => toggleApp(app.name)}
+                          trackColor={{ true: c.primary, false: c.input }}
+                          thumbColor={c.foreground}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          style={{ minHeight: 44, minWidth: 52 }}
+                        />
+                      </Pressable>
+                    </View>
                   );
                 })}
-              </View>
+              </SectionCard>
 
+              <Tag tone="moon" icon="smartphone" label={t('webSimTitle')} />
               <T variant="small" style={{ lineHeight: 19 }}>{t('blockedNote')}</T>
             </View>
 
@@ -470,22 +527,19 @@ export default function OnboardingScreen() {
           </FadeIn>
         ) : null}
 
-        {/* STEP 5A (ANDROID GUARD ONLY): GUIDED 5-STEP BLOCKER SETUP */}
+        {/* STEP 5A (ANDROID GUARD ONLY): GUIDED BLOCKER SETUP WITH SPOTLIGHT */}
         {currentStep === 'blocker' ? (
-          <FadeIn key={`ob-blocker-${blockerSub}`} style={{ flex: 1, gap: 16, justifyContent: 'space-between' }}>
-            {blockerSub < 5 ? (
+          <FadeIn key={`ob-blocker-${bKey}`} style={{ flex: 1, gap: 16, justifyContent: 'space-between' }}>
+            {bKey !== 'ready' ? (
               <>
                 <View style={{ gap: 14 }}>
                   <View style={styles.rowBetween}>
                     <View style={[styles.stepPill, { borderColor: c.border, backgroundColor: c.card }]}>
-                      <T variant="small" color={c.primary} style={{ fontFamily: F.bold, fontSize: 12 }}>
-                        {t('obStepOf', { x: blockerSub + 1, n: 5 })}
+                      <T variant="small" color={c.primaryText} style={{ fontFamily: F.bold, fontSize: 12 }}>
+                        {t('obStepOf', { x: blockerSub + 1, n: bTotal })}
                       </T>
                     </View>
-                    {(blockerSub === 0 && perms.notifications) ||
-                    (blockerSub === 2 && perms.overlay) ||
-                    (blockerSub === 3 && perms.accessibility) ||
-                    (blockerSub === 4 && perms.batteryIgnored) ? (
+                    {isDone(bKey) ? (
                       <View style={[styles.donePill, { backgroundColor: c.card, borderColor: c.sage }]}>
                         <Feather name="check" size={14} color={c.sage} />
                         <T variant="small" color={c.sage} style={{ fontFamily: F.bold, fontSize: 12 }}>
@@ -495,41 +549,28 @@ export default function OnboardingScreen() {
                     ) : null}
                   </View>
 
-                  <T variant="display" style={{ fontSize: 26, lineHeight: 34 }}>
-                    {blockerSub === 0
-                      ? t('obNotifTitle')
-                      : blockerSub === 1
-                        ? t('obRestrictedTitle')
-                        : blockerSub === 2
-                          ? t('obOverlayTitle')
-                          : blockerSub === 3
-                            ? t('obA11yTitle')
-                            : t('obBatteryTitle')}
-                  </T>
-                  <T variant="small" style={{ lineHeight: 20 }}>
-                    {blockerSub === 0
-                      ? t('obNotifBody')
-                      : blockerSub === 1
-                        ? t('obRestrictedBody')
-                        : blockerSub === 2
-                          ? t('obOverlayBody')
-                          : blockerSub === 3
-                            ? t('obA11yBody')
-                            : t('obBatteryBody')}
-                  </T>
+                  <SectionCard tone={BLOCKER_META[bKey].tone} style={{ gap: 14 }} testID={`ob-step-${bKey}`}>
+                    <View style={{ alignItems: 'center' }}>
+                      {celebrate === bKey ? (
+                        <CheckBurst reduce={reduce} />
+                      ) : (
+                        <IconBadge tone={BLOCKER_META[bKey].tone} icon={BLOCKER_META[bKey].icon} size={72} />
+                      )}
+                    </View>
+                    <T variant="display" style={{ fontSize: 26, lineHeight: 34 }}>{t(BLOCKER_META[bKey].title)}</T>
+                    <T variant="small" style={{ lineHeight: 20 }}>{t(BLOCKER_META[bKey].body)}</T>
+                    <SettingsVisualGuide step={bKey} />
+                  </SectionCard>
 
-                  {/* Curated Visual Tap Guide */}
-                  <SettingsVisualGuide step={blockerSub as 0 | 1 | 2 | 3 | 4} />
+                  {bKey === 'a11y' ? (
+                    <SectionCard tone="moon" icon="shield" title={t('privacy')} testID="ob-a11y-proof">
+                      <T variant="small">{t('obA11yProof')}</T>
+                    </SectionCard>
+                  ) : null}
 
                   {/* Android 13+ Restricted Settings rescue if Accessibility is still off after returning */}
-                  {blockerSub === 3 && triedA11y && !perms.accessibility ? (
-                    <Card style={{ gap: 10, borderColor: c.primary }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        <Feather name="alert-circle" size={16} color={c.primary} />
-                        <T variant="small" color={c.foreground} style={{ fontFamily: F.bold, flex: 1 }}>
-                          {t('obGreyedOutTitle')}
-                        </T>
-                      </View>
+                  {bKey === 'a11y' && triedA11y && !perms.accessibility ? (
+                    <SectionCard tone="amber" icon="alert-circle" title={t('obGreyedOutTitle')}>
                       <T variant="small">{t('obGreyedOutBody')}</T>
                       <Btn
                         testID="ob-a11y-open-appinfo"
@@ -537,138 +578,143 @@ export default function OnboardingScreen() {
                         label={t('obOpenAppInfo')}
                         onPress={() => { void WaqtGuard.openAppInfo(); }}
                       />
-                    </Card>
+                    </SectionCard>
                   ) : null}
                 </View>
 
                 <View style={{ gap: 10 }}>
-                  {blockerSub === 0 ? (
-                    <Btn
-                      testID="ob-grant-notif"
-                      label={perms.notifications ? t('obContinue') : t('obAllowNotif')}
-                      onPress={() => {
-                        if (perms.notifications) {
-                          setBlockerSub(1);
-                          return;
-                        }
-                        WaqtGuard.requestNotificationPermission()
-                          .then(() => refreshPerms())
-                          .finally(() => setBlockerSub(1));
-                      }}
-                    />
+                  {bKey === 'notif' ? (
+                    <View ref={targetRef} collapsable={false}>
+                      <Btn
+                        testID="ob-grant-notif"
+                        label={perms.notifications ? t('obContinue') : t('obAllowNotif')}
+                        onPress={() => {
+                          setSpotDone((s) => ({ ...s, notif: true }));
+                          if (perms.notifications) {
+                            nextSub();
+                            return;
+                          }
+                          WaqtGuard.requestNotificationPermission()
+                            .then(() => refreshPerms())
+                            .finally(() => nextSub());
+                        }}
+                      />
+                    </View>
                   ) : null}
 
-                  {blockerSub === 1 ? (
+                  {bKey === 'restricted' ? (
                     <>
-                      <Btn
-                        testID="ob-open-appinfo"
-                        label={t('obOpenAppInfo')}
-                        onPress={() => { void WaqtGuard.openAppInfo(); }}
-                      />
-                      <Btn
-                        testID="ob-restricted-next"
-                        kind="outline"
-                        label={t('obNextStep')}
-                        onPress={() => setBlockerSub(2)}
-                      />
+                      <View ref={targetRef} collapsable={false}>
+                        <Btn
+                          testID="ob-open-appinfo"
+                          label={t('obOpenAppInfo')}
+                          onPress={() => launch('restricted', () => WaqtGuard.openAppInfo())}
+                        />
+                      </View>
+                      <Btn testID="ob-restricted-next" kind="outline" label={t('obNextStep')} onPress={nextSub} />
                     </>
                   ) : null}
 
-                  {blockerSub === 2 ? (
+                  {bKey === 'overlay' ? (
                     <>
-                      <Btn
-                        testID="ob-open-overlay"
-                        label={perms.overlay ? t('obContinue') : t('obOpenOverlay')}
-                        onPress={() => {
-                          if (perms.overlay) {
-                            setBlockerSub(3);
-                          } else {
-                            void WaqtGuard.openOverlaySettings();
-                          }
-                        }}
-                      />
-                      {!perms.overlay ? (
-                        <Btn kind="ghost" label={t('obSkipForNow')} onPress={() => setBlockerSub(3)} />
-                      ) : null}
+                      <View ref={targetRef} collapsable={false}>
+                        <Btn
+                          testID="ob-open-overlay"
+                          label={perms.overlay ? t('obContinue') : t('obOpenOverlay')}
+                          onPress={() => {
+                            if (perms.overlay) nextSub();
+                            else launch('overlay', () => WaqtGuard.openOverlaySettings());
+                          }}
+                        />
+                      </View>
+                      {!perms.overlay ? <Btn kind="ghost" label={t('obSkipForNow')} onPress={nextSub} /> : null}
                     </>
                   ) : null}
 
-                  {blockerSub === 3 ? (
+                  {bKey === 'a11y' ? (
                     <>
-                      <Btn
-                        testID="ob-open-a11y"
-                        label={perms.accessibility ? t('obContinue') : t('obOpenA11y')}
-                        onPress={() => {
-                          if (perms.accessibility) {
-                            setBlockerSub(4);
-                          } else {
-                            setTriedA11y(true);
-                            void WaqtGuard.openAccessibilitySettings();
-                          }
-                        }}
-                      />
-                      {!perms.accessibility ? (
-                        <Btn kind="ghost" label={t('obSkipForNow')} onPress={() => setBlockerSub(4)} />
-                      ) : null}
+                      <View ref={targetRef} collapsable={false}>
+                        <Btn
+                          testID="ob-open-a11y"
+                          label={perms.accessibility ? t('obContinue') : t('obOpenA11y')}
+                          onPress={() => {
+                            if (perms.accessibility) {
+                              nextSub();
+                            } else {
+                              setTriedA11y(true);
+                              launch('a11y', () => WaqtGuard.openAccessibilitySettings());
+                            }
+                          }}
+                        />
+                      </View>
+                      {!perms.accessibility ? <Btn kind="ghost" label={t('obSkipForNow')} onPress={nextSub} /> : null}
                     </>
                   ) : null}
 
-                  {blockerSub === 4 ? (
+                  {bKey === 'battery' ? (
                     <>
-                      <Btn
-                        testID="ob-open-battery"
-                        label={perms.batteryIgnored ? t('obContinue') : t('obOpenBattery')}
-                        onPress={() => {
-                          if (perms.batteryIgnored) {
-                            setBlockerSub(5);
-                          } else {
-                            void WaqtGuard.openBatterySettings();
-                          }
-                        }}
-                      />
-                      {!perms.batteryIgnored ? (
-                        <Btn kind="ghost" label={t('obSkipForNow')} onPress={() => setBlockerSub(5)} />
-                      ) : null}
+                      <View ref={targetRef} collapsable={false}>
+                        <Btn
+                          testID="ob-open-battery"
+                          label={perms.batteryIgnored ? t('obContinue') : t('obOpenBattery')}
+                          onPress={() => {
+                            if (perms.batteryIgnored) nextSub();
+                            else launch('battery', () => WaqtGuard.openBatterySettings());
+                          }}
+                        />
+                      </View>
+                      {!perms.batteryIgnored ? <Btn kind="ghost" label={t('obSkipForNow')} onPress={nextSub} /> : null}
+                    </>
+                  ) : null}
+
+                  {bKey === 'alarm' ? (
+                    <>
+                      <View ref={targetRef} collapsable={false}>
+                        <Btn
+                          testID="ob-open-alarm"
+                          label={exactAlarm ? t('obContinue') : t('obOpenAlarm')}
+                          onPress={() => {
+                            if (exactAlarm) nextSub();
+                            else launch('alarm', () => WaqtGuard.openExactAlarmSettings());
+                          }}
+                        />
+                      </View>
+                      {!exactAlarm ? <Btn kind="ghost" label={t('obSkipForNow')} onPress={nextSub} /> : null}
                     </>
                   ) : null}
                 </View>
               </>
             ) : (
-              /* Sub-step 5: Ready & Test it now */
+              /* Last sub-step: ready & test it now */
               <>
                 <View style={{ gap: 16 }}>
                   <View style={{ alignItems: 'center', gap: 10, paddingTop: 12 }}>
-                    <View style={[styles.emblemCore, { backgroundColor: c.card, borderColor: perms.overlay && perms.accessibility ? c.sage : c.border }]}>
-                      <Feather
-                        name={perms.overlay && perms.accessibility ? 'check' : 'shield'}
-                        size={30}
-                        color={perms.overlay && perms.accessibility ? c.sage : c.primary}
-                      />
-                    </View>
+                    <IconBadge tone={ready ? 'sage' : 'gold'} icon={ready ? 'check' : 'shield'} size={72} />
                     <T variant="display" style={{ fontSize: 28, textAlign: 'center' }}>
-                      {perms.overlay && perms.accessibility ? t('obReadyTitle') : t('obAlmostReadyTitle')}
+                      {ready ? t('obReadyTitle') : t('obAlmostReadyTitle')}
                     </T>
                     <T variant="small" style={{ textAlign: 'center', lineHeight: 20 }}>
-                      {perms.overlay && perms.accessibility ? t('obReadyBody') : t('obAlmostReadyBody')}
+                      {ready ? t('obReadyBody') : t('obAlmostReadyBody')}
                     </T>
                   </View>
 
-                  <Card style={{ gap: 10 }}>
+                  <SectionCard tone={ready ? 'sage' : 'plain'} style={{ gap: 10 }}>
                     <CheckRow label={t('obNotifTitle')} done={perms.notifications} />
                     <CheckRow label={t('obOverlayTitle')} done={perms.overlay} />
                     <CheckRow label={t('obA11yTitle')} done={perms.accessibility} />
                     <CheckRow label={t('obBatteryTitle')} done={perms.batteryIgnored} />
-                  </Card>
+                    {alarmNeeded ? <CheckRow label={t('obAlarmTitle')} done={exactAlarm} /> : null}
+                  </SectionCard>
 
                   {testScheduled ? (
-                    <T variant="small" color={c.primary} style={{ textAlign: 'center', fontFamily: F.medium }}>
+                    <T variant="small" color={c.primaryText} style={{ textAlign: 'center', fontFamily: F.medium }}>
                       {t('obTestScheduled')}
                     </T>
                   ) : null}
                 </View>
 
                 <View style={{ gap: 10 }}>
-                  {perms.overlay && perms.accessibility ? (
+                  {ready ? (
                     <Btn
                       testID="ob-test-now"
                       kind="outline"
@@ -694,8 +740,8 @@ export default function OnboardingScreen() {
         {currentStep === 'platform' ? (
           <FadeIn key="ob-platform" style={{ flex: 1, gap: 18, justifyContent: 'space-between' }}>
             <View style={{ gap: 16, paddingTop: 12 }}>
-              <View style={[styles.emblemCore, { backgroundColor: c.card, borderColor: c.border, alignSelf: 'center' }]}>
-                <Feather name="smartphone" size={28} color={c.primary} />
+              <View style={{ alignItems: 'center' }}>
+                <IconBadge tone="moon" icon="smartphone" size={72} />
               </View>
               <T variant="display" style={{ fontSize: 28, lineHeight: 36, textAlign: 'center' }}>
                 {t('webSimTitle')}
@@ -725,43 +771,58 @@ export default function OnboardingScreen() {
           </FadeIn>
         ) : null}
       </ScrollView>
+
+      {/* Coach mark: rings the exact button that opens the Android Settings page. */}
+      <Spotlight
+        visible={showSpot}
+        target={targetRef}
+        label={bKey !== 'ready' ? t(BLOCKER_META[bKey].spot) : ''}
+        nextLabel={t('obSpotGotIt')}
+        onNext={() => { if (bKey !== 'ready') setSpotDone((s) => ({ ...s, [bKey]: true })); }}
+        remeasureKey={bKey}
+      />
     </View>
   );
 }
 
-function PromiseRow({ icon, title, body }: { icon: keyof typeof Feather.glyphMap; title: string; body: string }) {
+function Divider() {
   const c = useColors();
+  return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.border }} />;
+}
+
+function PromiseRow({ icon, title, body, tone }: { icon: string; title: string; body: string; tone: Tone }) {
+  const { isRTL } = useApp();
   return (
-    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }}>
-      <View style={[styles.iconBadge, { backgroundColor: c.primarySoft }]}>
-        <Feather name={icon} size={16} color={c.primary} />
-      </View>
+    <View style={{ flexDirection: isRTL ? 'row-reverse' : 'row', alignItems: 'center', gap: 12 }}>
+      <IconBadge tone={tone} icon={icon} />
       <View style={{ flex: 1, gap: 2 }}>
         <T style={{ fontFamily: F.medium }}>{title}</T>
         <T variant="small">{body}</T>
       </View>
-    </Card>
+    </View>
   );
 }
 
-function ThemePreviewCard({ mode, title, active, onPress }: { mode: Theme; title: string; active: boolean; onPress: () => void }) {
+/** Large look tile: icon badge, a small preview of the look, name, check when selected. */
+function LookTile({ mode, title, active, onPress }: { mode: Theme; title: string; active: boolean; onPress: () => void }) {
   const c = useColors();
   const isDark = mode === 'dark';
-  const bg = isDark ? '#0A0A0C' : '#F6F4EF';
-  const card = isDark ? '#141418' : '#FFFFFF';
-  const accent = isDark ? '#E8A85A' : '#A35812';
-  const line = isDark ? '#2B2B32' : '#E2DDD3';
+  const bg = isDark ? '#080706' : '#F7F4EE';
+  const card = isDark ? '#151412' : '#FCFBF8';
+  const accent = isDark ? '#E9A954' : '#A8661C';
+  const line = isDark ? '#2A251F' : '#E2DDD2';
   return (
     <Pressable
       testID={`ob-theme-${mode}`}
       onPress={onPress}
       accessibilityRole="button"
+      accessibilityState={{ selected: active }}
       style={[
         styles.themeCard,
         {
           borderColor: active ? c.primary : c.border,
           borderWidth: active ? 2 : 1,
-          backgroundColor: c.card,
+          backgroundColor: active ? c.primarySoft : c.card,
         },
       ]}
     >
@@ -773,42 +834,55 @@ function ThemePreviewCard({ mode, title, active, onPress }: { mode: Theme; title
         <View style={[styles.themeMockBtn, { backgroundColor: accent }]} />
       </View>
       <View style={styles.rowBetween}>
-        <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{title}</T>
-        {active ? <Feather name="check" size={15} color={c.primary} /> : null}
+        <IconBadge tone={isDark ? 'moon' : 'gold'} icon={isDark ? 'moon' : 'sun'} />
+        <T variant="small" color={c.foreground} style={{ fontFamily: F.medium, flex: 1 }}>{title}</T>
+        {active ? <Feather name="check-circle" size={18} color={c.primaryText} /> : null}
       </View>
     </Pressable>
   );
 }
 
-function SettingsVisualGuide({ step }: { step: 0 | 1 | 2 | 3 | 4 }) {
+/** Success check shown briefly when a setting is granted after returning from Android Settings. */
+function CheckBurst({ reduce }: { reduce: boolean }) {
+  const c = useColors();
+  const s = useRef(new Animated.Value(reduce ? 1 : 0.5)).current;
+  useEffect(() => {
+    if (reduce) return;
+    Animated.spring(s, { toValue: 1, useNativeDriver: ND, damping: 9, stiffness: 140 }).start();
+  }, [s, reduce]);
+  return (
+    <Animated.View
+      testID="ob-check-burst"
+      accessibilityLabel="✓"
+      style={{
+        width: 72, height: 72, borderRadius: 36, backgroundColor: c.badgeSage, borderWidth: 2, borderColor: c.sage,
+        alignItems: 'center', justifyContent: 'center', transform: [{ scale: s }], opacity: s.interpolate({ inputRange: [0.5, 1], outputRange: [0.4, 1] }),
+      }}
+    >
+      <Feather name="check" size={36} color={c.sage} />
+    </Animated.View>
+  );
+}
+
+function SettingsVisualGuide({ step }: { step: Exclude<BKey, 'ready'> }) {
   const c = useColors();
   const { t } = useApp();
   return (
-    <View style={[styles.visualCard, { backgroundColor: c.card, borderColor: c.border }]}>
+    <View style={[styles.visualCard, { backgroundColor: c.background, borderColor: c.border }]}>
       <View style={styles.visualHeader}>
-        <Feather name="settings" size={14} color={c.mutedForeground} />
+        <Feather name="settings" size={14} color={c.textSoft} />
         <T variant="small" style={{ fontSize: 12 }}>{t('obAndroidSettings')}</T>
         <View style={{ flex: 1 }} />
-        {step === 1 ? (
+        {step === 'restricted' ? (
           <View style={[styles.menuHighlight, { borderColor: c.primary, backgroundColor: c.primarySoft }]}>
-            <Feather name="more-vertical" size={14} color={c.primary} />
+            <Feather name="more-vertical" size={14} color={c.primaryText} />
           </View>
         ) : null}
       </View>
 
       <View style={[styles.visualRow, { borderColor: c.primary, backgroundColor: c.primarySoft }]}>
         <View style={{ flex: 1, gap: 2 }}>
-          <T variant="small" color={c.foreground} style={{ fontFamily: F.bold }}>
-            {step === 0
-              ? t('obVisualNotif')
-              : step === 1
-                ? t('obVisualRestricted')
-                : step === 2
-                  ? t('obVisualOverlay')
-                  : step === 3
-                    ? t('obVisualA11y')
-                    : t('obVisualBattery')}
-          </T>
+          <T variant="small" color={c.foreground} style={{ fontFamily: F.bold }}>{t(BLOCKER_META[step].visual)}</T>
           <T variant="small" style={{ fontSize: 12 }}>waqt.</T>
         </View>
         <View style={[styles.fakeToggle, { backgroundColor: c.primary }]}>
@@ -822,9 +896,9 @@ function SettingsVisualGuide({ step }: { step: 0 | 1 | 2 | 3 | 4 }) {
 function CheckRow({ label, done }: { label: string; done: boolean }) {
   const c = useColors();
   return (
-    <View style={styles.rowBetween}>
+    <View style={[styles.rowBetween, { minHeight: 30 }]}>
       <T variant="small" color={c.foreground}>{label}</T>
-      <Feather name={done ? 'check-circle' : 'circle'} size={16} color={done ? c.sage : c.faint} />
+      <Feather name={done ? 'check-circle' : 'circle'} size={18} color={done ? c.sage : c.faint} />
     </View>
   );
 }
@@ -834,15 +908,9 @@ const styles = StyleSheet.create({
   topBtn: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   progressTrack: { flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center', maxWidth: 200 },
   progressDot: { height: 4, borderRadius: 2 },
-  emblemWrap: { width: 88, height: 88, alignItems: 'center', justifyContent: 'center' },
-  emblemHalo: { position: 'absolute', width: 88, height: 88, borderRadius: 44 },
-  emblemCore: { width: 72, height: 72, borderRadius: 36, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  iconBadge: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  langGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  langCard: { width: '48%', minHeight: 52, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   themeRow: { flexDirection: 'row', gap: 12 },
-  themeCard: { flex: 1, borderRadius: 16, padding: 12, gap: 10 },
-  themeMock: { height: 74, borderRadius: 10, borderWidth: 1, padding: 8, justifyContent: 'space-between' },
+  themeCard: { flex: 1, borderRadius: 18, padding: 12, gap: 12, minHeight: 44 },
+  themeMock: { height: 84, borderRadius: 12, borderWidth: 1, padding: 8, justifyContent: 'space-between' },
   themeMockBar: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6, borderRadius: 6, borderWidth: 1 },
   themeMockDot: { width: 8, height: 8, borderRadius: 4 },
   themeMockLine: { flex: 1, height: 4, borderRadius: 2 },
@@ -850,8 +918,7 @@ const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   input: { minHeight: 46, borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, fontSize: 15 },
-  appGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  appTile: { width: '48%', minHeight: 48, borderRadius: 14, borderWidth: 1, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  appRow: { alignItems: 'center', gap: 12, minHeight: 52 },
   stepPill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
   donePill: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
   visualCard: { borderRadius: 16, borderWidth: 1, padding: 14, gap: 12 },

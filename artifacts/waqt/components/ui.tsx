@@ -216,6 +216,8 @@ export function SwitchRow({ title, note, value, onChange, disabled, testID }: {
         onValueChange={(v) => { haptic.tap(); onChange(v); }}
         trackColor={{ true: c.primary, false: c.input }}
         thumbColor={c.foreground}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        style={{ minHeight: 44, minWidth: 52 }}
       />
     </View>
   );
@@ -300,7 +302,7 @@ const styles = StyleSheet.create({
   sectionHead: { alignItems: 'center', gap: 12 },
   seg: { flexDirection: 'row', borderRadius: 999, padding: 4, borderWidth: StyleSheet.hairlineWidth },
   segItem: { flex: 1, paddingVertical: 9, borderRadius: 999, alignItems: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 6, minHeight: 48 },
   sheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 22, paddingTop: 10, borderWidth: StyleSheet.hairlineWidth },
   handle: { width: 38, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 14 },
   scripture: { borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, padding: 18, gap: 8 },
