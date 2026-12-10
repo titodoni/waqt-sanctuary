@@ -1,7 +1,7 @@
 # waqt. Privacy Policy
 
 Effective date: December 10, 2026
-Developer: AOS Studio (titodoni). Contact: **[FILL contact email]**
+Developer: AOS Studio (titodoni). Contact: tito@asmorodonitito.my.id
 App: waqt. Prayer Guard (`id.waqt.app`)
 
 ## Short version
