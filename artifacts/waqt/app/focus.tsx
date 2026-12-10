@@ -9,9 +9,10 @@ import { useNow } from '@/hooks/usePrayerTimes';
 import { formatCountdown } from '@/lib/prayer';
 import { DHIKR, SCRIPTURE } from '@/lib/i18n';
 import { haptic } from '@/lib/haptics';
-import { Btn, Card, F, FadeIn, ND, ScriptureCard, Segmented, T, useWebInsets } from '@/components/ui';
-import { classifyTiming, scorePrayer } from '@/lib/state';
-import { Lantern, QiblaCompass } from '@/components/prayer';
+import { Btn, Card, F, FadeIn, ND, ScriptureCard, Segmented, T, Tag, useWebInsets } from '@/components/ui';
+import { Lamp, LampState } from '@/components/Lamp';
+import { classifyTiming, scorePrayer, Timing } from '@/lib/state';
+import { QiblaCompass } from '@/components/prayer';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 
 type Phase = 'focus' | 'checkin' | 'result';
@@ -31,11 +32,11 @@ export default function FocusScreen() {
   const [existing, setExisting] = useState<PrayerRecord | undefined>(undefined);
   const [cong, setCong] = useState<Cong>(null);
   const [place, setPlace] = useState<Place>(null);
-  const [final, setFinal] = useState<{ onTime: boolean; firstCall: boolean; updated: boolean; points: number; delayMin: number | null } | null>(null);
+  const [final, setFinal] = useState<{ onTime: boolean; firstCall: boolean; timing: Timing | 'prayed'; updated: boolean; points: number; delayMin: number | null } | null>(null);
   const [minutes, setMinutes] = useState(0);
   const [note, setNote] = useState('');
   const [noteSaved, setNoteSaved] = useState(false);
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [howOpen, setHowOpen] = useState(false);
   const [dhikrOpen, setDhikrOpen] = useState(false);
   const [dhikrN, setDhikrN] = useState(0);
   const completedAtRef = useRef<number | null>(null);
@@ -82,7 +83,8 @@ export default function FocusScreen() {
       delayMin: fresh.delayMin, timing: fresh.timing, timingFactor: fresh.timingFactor, engineVersion: 2,
     });
     const firstCall = existing ? existing.timing === 'first' : fresh.timing === 'first';
-    setFinal({ onTime, firstCall, updated: res === 'updated', points: onTime ? points : 0, delayMin: existing ? (existing.delayMin ?? null) : fresh.delayMin });
+    const timing: Timing | 'prayed' = (existing ? existing.timing : fresh.timing) ?? 'prayed';
+    setFinal({ onTime, firstCall, timing, updated: res === 'updated', points: onTime ? points : 0, delayMin: existing ? (existing.delayMin ?? null) : fresh.delayMin });
     setPhase('result');
     haptic.success();
   };
@@ -104,6 +106,10 @@ export default function FocusScreen() {
   const total = sess.endsAt - sess.startedAt;
   const remain = Math.max(0, sess.endsAt - now);
   const ringSize = Math.min(250, width - 110, Math.max(170, height * 0.3));
+
+  const lampState: LampState = final?.timing === 'first' ? 'first' : final?.timing === 'onTime' ? 'near' : 'later';
+  const lampKey = lampState === 'first' ? 'st2_legFirst' : lampState === 'near' ? 'st2_legNear' : 'st2_legLater';
+  const resKey = lampState === 'first' ? 'resFirst' : lampState === 'near' ? 'resNear' : 'resLater';
 
   if (phase === 'focus') {
     return (
@@ -154,14 +160,14 @@ export default function FocusScreen() {
       <KeyboardAwareScrollViewCompat contentContainerStyle={{ paddingTop: top + 16, paddingBottom: bottom + 30, paddingHorizontal: 22, gap: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {phase === 'checkin' ? (
           <FadeIn style={{ gap: 16 }}>
-            <View style={{ alignItems: 'center' }}><Lantern size={44} /></View>
+            <View style={{ alignItems: 'center' }}><Lamp state="empty" size={52} /></View>
             <T variant="display" style={{ textAlign: 'center', fontSize: 28 }}>{t('withWhom')}</T>
             <T variant="small" style={{ textAlign: 'center' }}>{pName}</T>
             <View style={styles.choiceRow}>
               <ChoiceTile testID="checkin-solo" title={t('solo')} icon="account-outline" on={cong === 'solo'} onPress={() => setCong('solo')} />
               <ChoiceTile testID="checkin-jamaah" title={t('jamaah')} icon="account-group-outline" on={cong === 'jamaah'} onPress={() => setCong('jamaah')} />
             </View>
-            <T variant="small">{t('whereTitle')}</T>
+            <T variant="small" style={{ fontFamily: F.medium }}>{t('whereTitle')}</T>
             <View style={styles.choiceRow}>
               <ChoiceTile testID="checkin-home" title={t('home')} icon="home-outline" on={place === 'home'} onPress={() => setPlace(place === 'home' ? null : 'home')} />
               <ChoiceTile testID="checkin-masjid" title={t('masjid')} icon="mosque" on={place === 'masjid'} onPress={() => setPlace(place === 'masjid' ? null : 'masjid')} />
@@ -171,22 +177,20 @@ export default function FocusScreen() {
           </FadeIn>
         ) : (
           <FadeIn style={{ gap: 16 }}>
-            <View style={{ alignItems: 'center', gap: 4 }}>
-              <Lantern size={64} />
-              <T variant="display" style={{ textAlign: 'center', fontSize: 28 }}>{final ? t('sirajTitle') : t('khushu')}</T>
-              <T variant="small" style={{ textAlign: 'center' }}>{t('focusEarned', { n: minutes })}</T>
+            <View style={{ alignItems: 'center', gap: 10, paddingTop: 12 }}>
+              <Lamp state={final ? lampState : 'empty'} size={96} ignite delay={150} accessibilityLabel={final ? t(lampKey) : undefined} />
+              <T variant="display" style={{ textAlign: 'center', fontSize: 28, marginTop: 14 }}>{final ? t('lampLit', { p: pName }) : t('khushu')}</T>
+              {final ? <T style={{ textAlign: 'center' }} color={c.foreground}>{t(resKey)}</T> : null}
+              {final && final.delayMin != null ? <T variant="small" color={c.mutedForeground} style={{ textAlign: 'center' }}>{tp('startedAfter', Math.round(final.delayMin), { m: Math.round(final.delayMin) })}</T> : null}
+              {final?.updated ? <T variant="small" color={c.sage} style={{ textAlign: 'center' }}>{t('checkInUpdated')}</T> : null}
             </View>
-            {final ? (
-              <View style={styles.summary} testID="checkin-summary">
-                {final.firstCall ? <Tag label={t('firstCall')} tone="gold" /> : <Tag label={final.onTime ? t('inTime') : t('afterWindow')} tone={final.onTime ? 'sage' : 'plain'} />}
-                {cong === 'jamaah' ? <Tag label={t('jamaah')} tone="plain" /> : null}
-                {place === 'masjid' ? <Tag label={t('masjid')} tone="plain" /> : null}
-              </View>
-            ) : (
-              <T variant="small" style={{ textAlign: 'center' }}>{t('outsideWindow')}</T>
-            )}
-            {final && final.delayMin != null ? <T variant="small" color={c.mutedForeground} style={{ textAlign: 'center' }}>{tp('startedAfter', Math.round(final.delayMin), { m: Math.round(final.delayMin) })}</T> : null}
-            {final?.updated ? <T variant="small" color={c.sage} style={{ textAlign: 'center' }}>{t('checkInUpdated')}</T> : null}
+            <View style={styles.summary} testID="checkin-summary">
+              <Tag label={t('focusEarned', { n: minutes })} tone="moon" icon="clock" />
+              {final && cong === 'jamaah' ? <Tag label={t('jamaah')} tone="plain" icon="users" /> : null}
+              {final && place === 'masjid' ? <Tag label={t('masjid')} tone="plain" icon="map-pin" /> : null}
+              {final && place === 'home' ? <Tag label={t('home')} tone="plain" icon="home" /> : null}
+            </View>
+            {!final ? <T variant="small" style={{ textAlign: 'center' }}>{t('outsideWindow')}</T> : null}
 
             <Card style={{ gap: 12 }}>
               <Pressable onPress={() => { haptic.tap(); setDhikrOpen((v) => !v); }} style={styles.linkRow} testID="dhikr-toggle" accessibilityRole="button">
@@ -211,13 +215,23 @@ export default function FocusScreen() {
             </Card>
 
             {final ? (
-              <View style={{ gap: 6 }}>
-                <Pressable onPress={() => setDetailsOpen((v) => !v)} testID="details-toggle" style={styles.linkRow} accessibilityRole="button">
-                  <T variant="small" color={c.mutedForeground} style={{ fontFamily: F.medium }}>{detailsOpen ? t('hideDetails') : t('details')}</T>
-                  <Feather name={detailsOpen ? 'chevron-up' : 'chevron-down'} size={14} color={c.mutedForeground} />
+              <Card style={{ gap: 12 }}>
+                <Pressable onPress={() => { haptic.tap(); setHowOpen((v) => !v); }} testID="details-toggle" style={[styles.linkRow, { minHeight: 44 }]} accessibilityRole="button" accessibilityState={{ expanded: howOpen }}>
+                  <MaterialCommunityIcons name="lamp" size={16} color={c.primary} />
+                  <T style={{ flex: 1, fontFamily: F.medium }}>{t('st2_howQ')}</T>
+                  <Feather name={howOpen ? 'chevron-up' : 'chevron-down'} size={16} color={c.mutedForeground} />
                 </Pressable>
-                {detailsOpen ? <T variant="small">{t('detailsBody', { n: final.points })}</T> : null}
-              </View>
+                {howOpen ? (
+                  <FadeIn style={{ gap: 12 }}>
+                    {([['clock-outline', 'st2_how1'], ['account-group-outline', 'st2_how2'], ['mosque', 'st2_how3']] as const).map(([ic, k]) => (
+                      <View key={k} style={styles.how}>
+                        <MaterialCommunityIcons name={ic} size={20} color={c.primary} />
+                        <T variant="small" style={{ flex: 1 }}>{t(k)}</T>
+                      </View>
+                    ))}
+                  </FadeIn>
+                ) : null}
+              </Card>
             ) : null}
 
             <Card style={{ gap: 10 }}>
@@ -266,18 +280,9 @@ function FocusRing({ size, fraction, label, sub }: { size: number; fraction: num
         <Circle cx={size / 2} cy={size / 2} r={r} stroke={c.gold} strokeWidth={4} fill="none" strokeLinecap="round"
           strokeDasharray={`${circ}`} strokeDashoffset={circ * (1 - f)} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
       </Svg>
+      <View style={{ marginBottom: 6 }}><Lamp state="near" size={Math.round(size * 0.16)} /></View>
       <T variant="number" style={{ fontSize: Math.round(size * 0.19), lineHeight: Math.round(size * 0.24), textAlign: 'center' }}>{label}</T>
       <T variant="small" style={{ textAlign: 'center' }}>{sub}</T>
-    </View>
-  );
-}
-
-function Tag({ label, tone }: { label: string; tone: 'gold' | 'sage' | 'plain' }) {
-  const c = useColors();
-  const col = tone === 'gold' ? c.primary : tone === 'sage' ? c.sage : c.foreground;
-  return (
-    <View style={[styles.tag, { borderColor: tone === 'plain' ? c.border : col }]}>
-      <T variant="small" color={col} style={{ fontFamily: F.medium }}>{label}</T>
     </View>
   );
 }
@@ -287,7 +292,7 @@ function ChoiceTile({ title, icon, on, onPress, testID }: { title: string; icon:
   return (
     <Pressable testID={testID} onPress={() => { haptic.tap(); onPress(); }} accessibilityRole="button" accessibilityState={{ selected: on }}
       style={({ pressed }) => [styles.tile, { backgroundColor: on ? c.primarySoft : c.card, borderColor: on ? c.primary : c.border, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
-      <MaterialCommunityIcons name={icon} size={24} color={on ? c.primary : c.mutedForeground} />
+      <MaterialCommunityIcons name={icon} size={28} color={on ? c.primary : c.mutedForeground} />
       <T style={{ textAlign: 'center', fontFamily: F.medium }} color={on ? c.foreground : c.mutedForeground}>{title}</T>
     </Pressable>
   );
@@ -300,9 +305,10 @@ const styles = StyleSheet.create({
   mini: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   footer: { paddingHorizontal: 20, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
   choiceRow: { flexDirection: 'row', gap: 12 },
-  tile: { flex: 1, borderWidth: 1, borderRadius: 20, paddingVertical: 18, alignItems: 'center', gap: 6 },
+  tile: { flex: 1, borderWidth: 1, borderRadius: 20, minHeight: 96, paddingVertical: 18, alignItems: 'center', justifyContent: 'center', gap: 8 },
   summary: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
   tag: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
+  how: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   dhikr: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, padding: 16, gap: 6 },
   input: { minHeight: 80, borderWidth: 1, borderRadius: 14, padding: 12, fontSize: 15, textAlignVertical: 'top' },
 });
