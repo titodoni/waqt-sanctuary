@@ -2,7 +2,7 @@
 
 Effective date: December 10, 2026
 Developer: AOS Studio (titodoni). Contact: tito@asmorodonitito.my.id
-App: waqt. Prayer Guard (`id.waqt.app`)
+App: waqt. Prayer Times & Focus (`id.waqt.app`)
 
 ## Short version
 waqt. has no accounts, no ads and no analytics. What you log stays on your phone. The app sends your coordinates to two public services only to give you prayer times and nearby masjid.
