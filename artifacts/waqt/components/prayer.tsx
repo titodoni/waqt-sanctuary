@@ -11,6 +11,8 @@ import type { PlaceKind } from '@/lib/overpass';
 import { clockTime, fetchMosques, kmToMakkah, METHODS, PRAYERS, PrayerKey, PrayerWindow, qiblaBearing, Schedule } from '@/lib/prayer';
 import { Btn, Chip, F, ND, Sheet, Skeleton, SwitchRow, T } from '@/components/ui';
 import { haptic } from '@/lib/haptics';
+import { Lamp, LampState } from '@/components/Lamp';
+import { isAtTheCall, recordKind } from '@/lib/state';
 import type { SyncStatus } from '@/hooks/useLocationSync';
 
 export const PRAYER_ICON: Record<PrayerKey, keyof typeof MaterialCommunityIcons.glyphMap> = {
@@ -54,7 +56,7 @@ const NIGHT_STARS: { x: number; y: number; r: number; group: 0 | 1 }[] = [
 ];
 
 /** Sun / Moon arc: horizon line, dashed remaining path, elapsed arc, softly pulsing orb (moon + twinkling stars at night). */
-export function SunArc({ progress, night = false, children }: { progress: number; night?: boolean; children?: React.ReactNode }) {
+export function SunArc({ progress, night = false, still = false, children }: { progress: number; night?: boolean; still?: boolean; children?: React.ReactNode }) {
   const c = useColors();
   const p = Math.min(1, Math.max(0, progress));
   const R = 130, cx = 150, cy = 150;
@@ -65,16 +67,17 @@ export function SunArc({ progress, night = false, children }: { progress: number
   const twinkleB = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
+    if (still) { pulse.setValue(0.5); return; }
     const loop = Animated.loop(Animated.sequence([
       Animated.timing(pulse, { toValue: 1, duration: 2400, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
       Animated.timing(pulse, { toValue: 0, duration: 2400, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
     ]));
     loop.start();
     return () => loop.stop();
-  }, [pulse]);
+  }, [pulse, still]);
 
   useEffect(() => {
-    if (!night) return;
+    if (!night || still) return;
     const loopA = Animated.loop(Animated.sequence([
       Animated.timing(twinkleA, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
       Animated.timing(twinkleA, { toValue: 0, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: ND }),
@@ -89,7 +92,7 @@ export function SunArc({ progress, night = false, children }: { progress: number
       loopA.stop();
       loopB.stop();
     };
-  }, [night, twinkleA, twinkleB]);
+  }, [night, still, twinkleA, twinkleB]);
 
   const isDark = c.scheme === 'dark';
   const arcStroke = night ? (isDark ? '#D8C79B' : '#7C6C52') : c.gold;
@@ -164,32 +167,39 @@ export function SunArc({ progress, night = false, children }: { progress: number
   );
 }
 
-/** Five calm tiles. Active prayer always amber; logged prayers carry a sage corner dot. */
-export function PrayerTiles({ schedule, records, snoozedPrayer, jumuah, onSelect }: {
-  schedule: Schedule; records: Map<string, PrayerRecord>; snoozedPrayer: PrayerKey | null; jumuah: boolean; onSelect: (w: PrayerWindow) => void;
+/** Five lamp tiles. A lamp lights from the record: at the call, prayed, or empty. One breathing "next" lamp. */
+export function PrayerTiles({ schedule, records, snoozedPrayer, jumuah, rest = false, onSelect }: {
+  schedule: Schedule; records: Map<string, PrayerRecord>; snoozedPrayer: PrayerKey | null; jumuah: boolean; rest?: boolean; onSelect: (w: PrayerWindow) => void;
 }) {
   const c = useColors();
-  const { t } = useApp();
+  const { t, isRTL } = useApp();
   return (
-    <View style={styles.strip} testID="prayer-strip">
-      {schedule.windows.map((w) => {
+    <View style={[styles.strip, { flexDirection: isRTL ? 'row-reverse' : 'row' }]} testID="prayer-strip">
+      {schedule.windows.map((w, i) => {
         const active = schedule.active?.prayer === w.prayer;
         const rec = records.get(`${w.dayKey}:${w.prayer}`);
         const snoozed = snoozedPrayer === w.prayer;
         const name = w.prayer === 'dhuhr' && jumuah ? t('jumuah') : t(w.prayer);
+        const started = w.start <= Date.now();
+        const state: LampState = rec
+          ? (isAtTheCall(rec) ? (rec.timing === 'first' ? 'first' : 'near') : 'later')
+          : rest && started ? 'rest' : 'empty';
+        const next = active && !rec && !rest;
+        const detail = rec
+          ? (isAtTheCall(rec) ? t('firstCall') : recordKind(rec) === 'prayed' ? t('prayedShort') : rec.onTime ? t('inTime') : t('afterWindow'))
+          : null;
         return (
           <Pressable key={w.prayer} testID={`prayer-${w.prayer}`} onPress={() => { haptic.tap(); onSelect(w); }}
-            accessibilityRole="button" accessibilityLabel={`${name} ${w.display}${rec ? ` · ${rec.onTime ? t('inTime') : t('afterWindow')}` : ''}`}
+            accessibilityRole="button" accessibilityLabel={`${name} ${w.display}${detail ? ` · ${detail}` : ''}`}
             style={({ pressed }) => [styles.tile, {
               backgroundColor: active ? c.primarySoft : pressed ? c.secondary : 'transparent',
               borderColor: active ? c.primary : c.border,
               transform: [{ scale: pressed ? 0.96 : 1 }],
             }]}>
-            {rec ? <View style={[styles.cornerDot, { backgroundColor: c.sage }]} /> : null}
-            {snoozed ? <View style={[styles.snoozeDot, { backgroundColor: c.mutedForeground }]} /> : null}
-            <MaterialCommunityIcons name={PRAYER_ICON[w.prayer]} size={18} color={active ? c.primary : rec ? c.foreground : c.mutedForeground} />
-            <T variant="small" color={active ? c.primary : c.foreground} style={{ textAlign: 'center', fontFamily: active ? F.bold : F.medium, fontSize: 11 }} numberOfLines={1}>{name}</T>
-            <T variant="small" color={c.mutedForeground} style={{ textAlign: 'center', fontVariant: ['tabular-nums'], fontSize: 11, fontFamily: F.body }}>{w.display}</T>
+            {snoozed ? <View style={[styles.snoozeDot, { backgroundColor: c.textSoft }]} /> : null}
+            <Lamp state={state} size={34} next={next} ignite={!!rec} delay={i * 70} />
+            <T variant="small" color={active ? c.primaryText : c.foreground} style={{ textAlign: 'center', fontFamily: active ? F.bold : F.medium, fontSize: 11.5 }} numberOfLines={1}>{name}</T>
+            <T variant="small" color={c.textSoft} style={{ textAlign: 'center', fontVariant: ['tabular-nums'], fontSize: 11, fontFamily: F.body }}>{w.display}</T>
           </Pressable>
         );
       })}
@@ -521,7 +531,7 @@ const styles = StyleSheet.create({
   strip: { flexDirection: 'row', gap: 6 },
   tile: { flex: 1, alignItems: 'center', gap: 3, paddingVertical: 10, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, minHeight: 72 },
   cornerDot: { position: 'absolute', top: 7, right: 7, width: 6, height: 6, borderRadius: 3 },
-  snoozeDot: { position: 'absolute', top: 7, left: 7, width: 6, height: 6, borderRadius: 3 },
+  snoozeDot: { position: 'absolute', top: 7, start: 7, width: 6, height: 6, borderRadius: 3 },
   methodRow: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 },
   notice: { borderWidth: 1, borderRadius: 18, padding: 16, gap: 10 },
   rowGap: { flexDirection: 'row', alignItems: 'center', gap: 10 },

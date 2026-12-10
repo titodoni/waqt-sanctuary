@@ -10,7 +10,7 @@ import { useLocationSync } from '@/hooks/useLocationSync';
 import { hasNativeAndroidGuard, syncNativeGuard, WaqtGuard } from '@/lib/nativeGuard';
 import { clockTime, formatCountdown, kmToMakkah, localDate, METHOD_SHORT, METHODS, PrayerWindow } from '@/lib/prayer';
 import { haptic } from '@/lib/haptics';
-import { Btn, Card, dirProps, F, FadeIn, Skeleton, T, useWebInsets } from '@/components/ui';
+import { Btn, Card, dirProps, F, FadeIn, IconBadge, SectionCard, Skeleton, T, Tag, useWebInsets } from '@/components/ui';
 import { AmbientGlow, LocationNotice, MosqueSheet, PrayerDetailSheet, PrayerTiles, QiblaSheet, SunArc, useSky } from '@/components/prayer';
 import { PlatformNotice } from '@/components/PlatformNotice';
 import { BrandMark } from '@/components/brand/BrandMark';
@@ -104,6 +104,11 @@ export default function NowScreen() {
   const callLeft = activeW && !recMap.has(`${activeW.dayKey}:${activeW.prayer}`)
     ? callMinutesLeft(activeW.start, activeW.end, now)
     : null;
+  const restNow = settings.restMode && settings.gender === 'sister';
+  const endedW = schedule && !schedule.active && !restNow
+    ? schedule.windows.filter((w) => w.dayKey === schedule.day.dateKey && w.end <= now).pop() ?? null
+    : null;
+  const endedOpen = endedW && !recMap.has(`${endedW.dayKey}:${endedW.prayer}`) ? endedW : null;
   const prayedCount = schedule ? schedule.windows.filter((w) => recMap.has(`${w.dayKey}:${w.prayer}`)).length : 0;
   const dateLine = today
     ? `${isRTL && today.hijriAr ? today.hijriAr : today.hijri} · ${localDate(Number.isFinite(today.times.dhuhr) ? today.times.dhuhr : today.fetchedAt, settings.lang)}`
@@ -167,7 +172,7 @@ export default function NowScreen() {
           </Card>
         ) : schedule ? (
           <FadeIn delay={60}>
-            <Card style={{ gap: 10, paddingTop: 12, paddingHorizontal: 14, paddingBottom: 14 }} testID="arc-card">
+            <SectionCard tone="gold" style={{ gap: 10, paddingTop: 12, paddingHorizontal: 14, paddingBottom: 14 }} testID="arc-card">
               <View style={styles.statusRow}>
                 <View style={[styles.badge, { borderColor: c.border }]}>
                   <T variant="small" color={c.foreground} style={{ fontSize: 12, fontFamily: F.medium, writingDirection: 'ltr' }}>{authority} · {place}</T>
@@ -181,41 +186,63 @@ export default function NowScreen() {
                   </Pressable>
                 ) : (
                   <View style={styles.statusRow}>
-                    <View style={[styles.dot, { backgroundColor: c.sage }]} />
-                    <T variant="small" style={{ fontSize: 12 }} color={c.foreground}>{t('prayedToday', { n: prayedCount })}</T>
+                    <Tag tone="sage" icon="check" label={t('prayedToday', { n: prayedCount })} />
                   </View>
                 )}
               </View>
-              <SunArc progress={progress} night={target?.prayer === 'isha' || target?.prayer === 'maghrib'}>
-                <T variant="small" style={{ textAlign: 'center' }}>{headline}</T>
+              <SunArc still progress={progress} night={target?.prayer === 'isha' || target?.prayer === 'maghrib'}>
+                <T variant="small" color={c.textSoft} style={{ textAlign: 'center' }}>{headline}</T>
                 <T variant="number" style={{ textAlign: 'center', fontSize: 42, lineHeight: 48 }}>{countdown}</T>
-                {callLeft != null ? <T variant="small" color={c.primary} style={{ textAlign: 'center', fontSize: 12 }}>{t('callLeft', { m: callLeft })}</T> : null}
+                {callLeft != null ? (
+                  <View testID="call-chip" style={[styles.callChip, { backgroundColor: c.badgeGold, borderColor: c.primary }]}>
+                    <MaterialCommunityIcons name="lamp" size={14} color={c.primaryText} />
+                    <T variant="small" color={c.foreground} style={{ fontFamily: F.medium, fontSize: 12.5 }}>{t('callLeft', { m: callLeft })}</T>
+                  </View>
+                ) : null}
               </SunArc>
-              <PrayerTiles schedule={schedule} records={recMap} snoozedPrayer={liveSnooze?.prayer ?? null} jumuah={jumuah} onSelect={setDetail} />
+              <PrayerTiles schedule={schedule} records={recMap} snoozedPrayer={liveSnooze?.prayer ?? null} jumuah={jumuah} rest={restNow} onSelect={setDetail} />
               {isCached ? <T variant="small" style={{ textAlign: 'center', fontSize: 12 }}>{t('prayedToday', { n: prayedCount })}</T> : null}
-            </Card>
+            </SectionCard>
+          </FadeIn>
+        ) : null}
+
+        {endedOpen ? (
+          <FadeIn delay={100}>
+            <Pressable testID="ended-card" accessibilityRole="button" onPress={() => { haptic.tap(); setDetail(endedOpen); }} style={{ minHeight: 44 }}>
+              <SectionCard tone="moon" icon="moon" title={t('endedTitle', { p: endedOpen.prayer === 'dhuhr' && isFridayFor(endedOpen, devTools.fridayOverride) && settings.gender === 'brother' ? t('jumuah') : t(endedOpen.prayer) })}>
+                <T variant="small" color={c.textSoft}>{t('endedBody')}</T>
+              </SectionCard>
+            </Pressable>
           </FadeIn>
         ) : null}
 
         <FadeIn delay={120} style={{ gap: 6 }}>
-          <Btn label={t('enterPrayer')} onPress={enter} testID="lock-in"
-            icon={<MaterialCommunityIcons name="lamp" size={18} color={c.primaryForeground} />} />
+          <Btn label={t('enterPrayer')} onPress={enter} testID="lock-in" style={{ minHeight: 60 }}
+            icon={<MaterialCommunityIcons name="lamp" size={20} color={c.primaryForeground} />} />
         </FadeIn>
 
         <FadeIn delay={160} style={styles.twoUp}>
-          <Card onPress={() => setMosqueOpen(true)} testID="mosque-card" style={[styles.rowCard, { flex: 1.25, padding: 12 }]}>
-            <MaterialCommunityIcons name="map-marker-radius-outline" size={18} color={c.primary} />
-            <T variant="small" color={c.foreground} style={{ flex: 1, fontFamily: F.medium }} numberOfLines={2}>{t('nearbyMosque')}</T>
-          </Card>
-          <Card onPress={() => setQiblaOpen(true)} testID="qibla-chip" style={[styles.rowCard, { flex: 1, padding: 12 }]}>
-            <MaterialCommunityIcons name="compass-outline" size={18} color={c.primary} />
-            <T variant="small" color={c.foreground} style={{ flex: 1, fontFamily: F.medium }} numberOfLines={2}>{t('qiblaChip', { km: km.toLocaleString() })}</T>
-          </Card>
+          <Pressable testID="mosque-card" accessibilityRole="button" onPress={() => { haptic.tap(); setMosqueOpen(true); }} style={{ flex: 1.25, minHeight: 44 }}>
+            <SectionCard tone="gold" style={[styles.quick, { flex: 1 }]}>
+              <View style={[styles.quickRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                <IconBadge tone="gold" icon="mosque" lib="mci" />
+                <T variant="small" color={c.foreground} style={{ flex: 1, fontFamily: F.medium }} numberOfLines={2}>{t('nearbyMosque')}</T>
+              </View>
+            </SectionCard>
+          </Pressable>
+          <Pressable testID="qibla-chip" accessibilityRole="button" onPress={() => { haptic.tap(); setQiblaOpen(true); }} style={{ flex: 1, minHeight: 44 }}>
+            <SectionCard tone="moon" style={[styles.quick, { flex: 1 }]}>
+              <View style={[styles.quickRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                <IconBadge tone="moon" icon="compass-outline" lib="mci" />
+                <T variant="small" color={c.foreground} style={{ flex: 1, fontFamily: F.medium }} numberOfLines={2}>{t('qiblaChip', { km: km.toLocaleString() })}</T>
+              </View>
+            </SectionCard>
+          </Pressable>
         </FadeIn>
 
         {liveSnooze && target ? (
           <View testID="snooze-banner" style={[styles.banner, { backgroundColor: c.card, borderColor: c.border }]}>
-            <MaterialCommunityIcons name="timer-sand" size={16} color={c.mutedForeground} />
+            <MaterialCommunityIcons name="timer-sand" size={16} color={c.textSoft} />
             <T variant="small" color={c.foreground} style={{ flex: 1 }}>
               {t('snoozed', {
                 p: pName(liveSnooze.prayer),
@@ -242,19 +269,16 @@ export default function NowScreen() {
 
         {friday ? (
           <FadeIn delay={200}>
-            <View testID="friday-card" style={[styles.banner, { borderColor: c.border, backgroundColor: c.card }]}>
-              <MaterialCommunityIcons name="moon-waning-crescent" size={18} color={c.primary} />
-              <T variant="small" color={c.foreground} style={{ flex: 1 }}>{jumuah ? t('fridayBrother') : t('fridayGentle')}</T>
-            </View>
+            <SectionCard testID="friday-card" tone="gold" style={{ padding: 14 }}>
+              <View style={[styles.quickRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                <IconBadge tone="gold" icon="moon-waning-crescent" lib="mci" />
+                <T variant="small" color={c.foreground} style={{ flex: 1 }}>{jumuah ? t('fridayBrother') : t('fridayGentle')}</T>
+              </View>
+            </SectionCard>
           </FadeIn>
         ) : null}
 
-        {settings.restMode && settings.gender === 'sister' ? (
-          <View style={[styles.banner, { borderColor: c.border }]}>
-            <View style={[styles.dot, { backgroundColor: c.sage }]} />
-            <T variant="small" style={{ flex: 1 }}>{t('restBadge')}</T>
-          </View>
-        ) : null}
+        {restNow ? <Tag tone="moon" icon="moon" label={t('restBadge')} /> : null}
 
         {nativeGuard && !guardReady ? (
           <FadeIn delay={220}>
@@ -303,4 +327,7 @@ const styles = StyleSheet.create({
   banner: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth },
   rowCard: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   twoUp: { flexDirection: 'row', gap: 10 },
+  quick: { padding: 12 },
+  quickRow: { alignItems: 'center', gap: 10 },
+  callChip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28, paddingHorizontal: 10, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, marginTop: 2 },
 });
