@@ -6,9 +6,9 @@
 | --- | --- |
 | **App Name** | `waqt.` |
 | **Package ID** | `dev.waqt.app` |
-| **Version** | `1.3.0` (versionCode 4). Standalone release APK, Hermes + native Android guard, **arm64-v8a only** (about 47 MB; the earlier 4-ABI universal APK was 113 MB). |
-| **Git Commit** | `97102fd` (`titodoni/waqt-sanctuary` `main`), tags `v1.0.1`, `v1.1.0`, `v1.3.0` |
-| **CI Build Run** | GitHub Actions `#48458608487` (2026-12-10), result: *fill in after the run completes* |
+| **Version** | `1.3.0` (versionCode 4). Standalone release APK, Hermes + native Android guard, **arm64-v8a + armeabi-v7a** (about 64 MB; x86 and x86_64 emulator libraries removed, the earlier 4-ABI universal APK was 113 MB). |
+| **Git Commit** | *fill in (latest main)* (`titodoni/waqt-sanctuary` `main`), tags `v1.0.1`, `v1.1.0`, `v1.3.0` |
+| **CI Build Run** | GitHub Actions run *fill in after the run completes* |
 | **APK Download** | https://github.com/titodoni/waqt-sanctuary/releases/download/latest-apk/waqt.apk |
 | **Tester(s)** | Tito / Erwin |
 | **Device Model \& OS** | *fill in (previous run: Samsung S8 exynos)* |
