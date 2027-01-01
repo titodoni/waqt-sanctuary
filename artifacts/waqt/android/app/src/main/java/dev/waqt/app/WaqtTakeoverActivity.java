@@ -3,6 +3,7 @@ package dev.waqt.app;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
@@ -23,14 +24,29 @@ public class WaqtTakeoverActivity extends AppCompatActivity {
     public static final String EXTRA_KHUSHU_MODE = "khushu_mode";
 
     private static volatile boolean showing = false;
+    private static volatile long lastLaunchMs = 0L;
+    private static final long LAUNCH_COOLDOWN_MS = 1500L;
     private Runnable cleanupCallback;
 
     public static boolean isShowing() {
         return showing;
     }
 
+    /**
+     * Routes directly to the unified React Native MainActivity screen:
+     * - khushuMode == true  -> waqt://focus    (exact same Khushu timer & Qibla screen)
+     * - khushuMode == false -> waqt://takeover (exact same Prayer Pause screen)
+     */
     public static void launch(Context ctx, String prayerTitle, boolean khushuMode) {
-        Intent intent = new Intent(ctx, WaqtTakeoverActivity.class);
+        long now = System.currentTimeMillis();
+        if (now - lastLaunchMs < LAUNCH_COOLDOWN_MS) {
+            return;
+        }
+        lastLaunchMs = now;
+
+        String route = khushuMode ? "waqt://focus" : "waqt://takeover";
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(route));
+        intent.setPackage(ctx.getPackageName());
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                 | Intent.FLAG_ACTIVITY_CLEAR_TOP
                 | Intent.FLAG_ACTIVITY_SINGLE_TOP);
