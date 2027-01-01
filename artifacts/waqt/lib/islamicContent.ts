@@ -13,7 +13,9 @@ import { SCRIPTURE, type Scripture, type ScriptureLang } from './scriptureData';
 import {
   CURATED_PRAYER_AYAHS,
   HADEETHENC_DHIKR_CATEGORY_ID,
+  HADEETHENC_URL,
   JUMUAH_AYAH,
+  QURANENC_URL,
   formatHadeethEncAttribution,
   formatQuranEncAttribution,
   pickNextUnseen,
@@ -209,6 +211,7 @@ function cachedQuranToScripture(entry: CachedQuranEntry, ref: AyahRef, lang: Scr
     source,
     edition: { en: credit, id: credit, ms: credit, ar: credit },
     credit,
+    creditUrl: QURANENC_URL,
   };
 }
 
@@ -289,6 +292,7 @@ function cachedHadithToScripture(entry: CachedHadithEntry, lang: ScriptureLang):
     source,
     edition: { en: credit, id: credit, ms: credit, ar: credit },
     credit,
+    creditUrl: HADEETHENC_URL,
   };
 }
 

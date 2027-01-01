@@ -111,40 +111,40 @@ export default function TakeoverScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }} testID="takeover-screen">
-      <AmbientGlow tint={sky} height={top + 360} />
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: top + 8, paddingBottom: 16, paddingHorizontal: 20, gap: 12 }} showsVerticalScrollIndicator={false}>
+      <AmbientGlow tint={sky} height={top + 300} />
+
+      <View style={{ flex: 1, paddingTop: top + 6, paddingHorizontal: 20, gap: 8 }}>
         <View style={styles.topRow}>
           <View style={[styles.badge, { borderColor: c.border }]}>
-            <T variant="small" color={c.textSoft} style={{ fontSize: 12, fontFamily: F.medium }}>{t('prepBadge')}</T>
+            <T variant="small" color={c.textSoft} style={{ fontSize: 11.5, fontFamily: F.medium }}>{t('prepBadge')}</T>
           </View>
-          <Pressable testID="takeover-close" onPress={goHome} hitSlop={12} accessibilityRole="button" style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} testID="takeover-brand">
+            <BrandMark size="sm" />
+            <Text style={{ fontFamily: F.displayBold, fontSize: 17, color: c.foreground, letterSpacing: -0.4, writingDirection: 'ltr' }}>waqt<Text style={{ color: c.primary }}>.</Text></Text>
+          </View>
+          <Pressable testID="takeover-close" onPress={goHome} hitSlop={12} accessibilityRole="button" style={{ minHeight: 40, minWidth: 40, justifyContent: 'center', alignItems: 'flex-end' }}>
             <T variant="small" color={c.textSoft}>{t('notNow')}</T>
           </Pressable>
         </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }} testID="takeover-brand">
-          <BrandMark size="sm" />
-          <Text style={{ fontFamily: F.displayBold, fontSize: 18, color: c.foreground, letterSpacing: -0.4, writingDirection: 'ltr' }}>waqt<Text style={{ color: c.primary }}>.</Text></Text>
-        </View>
-
         {loading ? (
-          <Skeleton h={110} />
+          <Skeleton h={90} />
         ) : (
-          <FadeIn style={{ alignItems: 'center', gap: 6, paddingTop: 2 }}>
-            <View style={{ width: 88, height: 88, alignItems: 'center', justifyContent: 'center' }} testID="takeover-lamp">
+          <FadeIn style={{ alignItems: 'center', gap: 4 }}>
+            <View style={{ width: 64, height: 64, alignItems: 'center', justifyContent: 'center' }} testID="takeover-lamp">
               {target ? (
-                <Lamp state="first" size={72} next ignite />
+                <Lamp state="first" size={56} next ignite />
               ) : (
-                <MaterialCommunityIcons name="moon-waning-crescent" size={44} color={c.primary} />
+                <MaterialCommunityIcons name="moon-waning-crescent" size={38} color={c.primary} />
               )}
             </View>
-            <T variant="display" style={{ textAlign: 'center' }}>
+            <T variant="display" style={{ textAlign: 'center', fontSize: winH < 720 ? 28 : 32, lineHeight: winH < 720 ? 34 : 38 }}>
               {target ? (active ? t('itsTime', { p: pName }) : t('prepareFor', { p: pName })) : t('noSession')}
             </T>
-            {openedApp ? <T variant="small" style={{ textAlign: 'center', maxWidth: 300 }}>{t('openedApp', { a: openedApp })}</T> : null}
+            {openedApp ? <T variant="small" style={{ textAlign: 'center', maxWidth: 300, fontSize: 12 }}>{t('openedApp', { a: openedApp })}</T> : null}
             {target ? (
               <View style={[styles.appChip, { backgroundColor: c.cardRaised, borderColor: c.border }]} testID="takeover-chip">
-                <T variant="small" color={c.textSoft} numberOfLines={1} style={{ fontVariant: ['tabular-nums'], textAlign: 'center' }}>
+                <T variant="small" color={c.textSoft} numberOfLines={1} style={{ fontVariant: ['tabular-nums'], textAlign: 'center', fontSize: 12 }}>
                   {openedApp ? `${openedApp} · ` : ''}
                   {active
                     ? `${active.prayer === 'fajr' ? t('shuruqIn') : t('closesIn', { p: pName })} ${formatCountdown(active.end - now)}`
@@ -155,8 +155,8 @@ export default function TakeoverScreen() {
           </FadeIn>
         )}
 
-        <View style={{ gap: 8 }}>
-          <T variant="small">{t('duration')}</T>
+        <View style={{ gap: 6 }}>
+          <T variant="small" style={{ fontSize: 12 }}>{t('duration')}</T>
           <View style={styles.chips}>
             {options.map((m) => {
               const on = duration === m;
@@ -169,7 +169,7 @@ export default function TakeoverScreen() {
                   onPress={() => { haptic.tap(); setDuration(m); }}
                   style={[styles.durChip, { backgroundColor: on ? c.primary : c.secondary, borderColor: on ? c.primary : c.border }]}
                 >
-                  <T variant="small" numberOfLines={1} color={on ? c.primaryForeground : c.secondaryForeground} style={{ fontFamily: on ? F.bold : F.medium, fontSize: 13 }}>
+                  <T variant="small" numberOfLines={1} color={on ? c.primaryForeground : c.secondaryForeground} style={{ fontFamily: on ? F.bold : F.medium, fontSize: 12.5 }}>
                     {t('minutes', { n: m })}
                   </T>
                 </Pressable>
@@ -178,18 +178,25 @@ export default function TakeoverScreen() {
           </View>
         </View>
 
-        {!active && !loading ? <T variant="small" style={{ textAlign: 'center' }}>{t('noWindowNote')}</T> : null}
+        {!active && !loading ? <T variant="small" style={{ textAlign: 'center', fontSize: 12 }}>{t('noWindowNote')}</T> : null}
 
-        <FadeIn delay={200} style={{ marginTop: 4 }}>
-          <ScrollView style={{ maxHeight: Math.round(winH * 0.3) }} nestedScrollEnabled showsVerticalScrollIndicator testID="scripture-scroll">
-            <ScriptureCard s={verse} testID={`scripture-${verse.id}`} />
+        {/* Bounded flexible scripture region: fits without scrolling for normal verses, scrolls only if an unusually long ayah exceeds available space */}
+        <FadeIn delay={150} style={{ flex: 1, minHeight: 0, justifyContent: 'center' }}>
+          <ScrollView
+            style={{ flexGrow: 0 }}
+            contentContainerStyle={{ paddingVertical: 2 }}
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+            testID="scripture-scroll"
+          >
+            <ScriptureCard s={verse} compact testID={`scripture-${verse.id}`} />
           </ScrollView>
         </FadeIn>
 
-        {!hasNativeAndroidGuard() ? <T variant="small" style={{ textAlign: 'center' }}>{t('notEnforced')}</T> : null}
-      </ScrollView>
+        {!hasNativeAndroidGuard() ? <T variant="small" style={{ textAlign: 'center', fontSize: 11.5 }}>{t('notEnforced')}</T> : null}
+      </View>
 
-      <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: bottom + 16, gap: 12 }} testID="takeover-actions">
+      <View style={{ paddingHorizontal: 20, paddingTop: 6, paddingBottom: bottom + 12, gap: 8 }} testID="takeover-actions">
         <Btn label={t('enterPrayer')} onPress={begin} testID="begin-khushu" icon={<MaterialCommunityIcons name="lamp" size={18} color={c.primaryForeground} />} />
 
         <Pressable
@@ -226,6 +233,6 @@ const styles = StyleSheet.create({
   badge: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   appChip: { alignSelf: 'center', maxWidth: '94%', borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, justifyContent: 'center', alignItems: 'center' },
   chips: { flexDirection: 'row', gap: 6 },
-  durChip: { flex: 1, minHeight: 44, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  hold: { minHeight: 56, borderRadius: 999, borderWidth: 1, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 },
+  durChip: { flex: 1, minHeight: 38, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  hold: { minHeight: 50, borderRadius: 999, borderWidth: 1, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 },
 });

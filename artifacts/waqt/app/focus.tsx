@@ -32,6 +32,7 @@ export default function FocusScreen() {
   const [phase, setPhase] = useState<Phase>('focus');
   const [tab, setTab] = useState<'timer' | 'qibla'>('timer');
   const [verseOpen, setVerseOpen] = useState(false);
+  const [scriptureTab, setScriptureTab] = useState<'verse' | 'hadith'>('verse');
   const [existing, setExisting] = useState<PrayerRecord | undefined>(undefined);
   const [cong, setCong] = useState<Cong>(null);
   const [place, setPlace] = useState<Place>(null);
@@ -108,7 +109,14 @@ export default function FocusScreen() {
   const pName = sess.prayer ? (sess.jumuah ? t('jumuah') : t(sess.prayer)) : t('khushu');
   const total = sess.endsAt - sess.startedAt;
   const remain = Math.max(0, sess.endsAt - now);
-  const ringSize = Math.min(250, width - 110, Math.max(170, height * 0.3));
+  const ringSize = verseOpen
+    ? Math.min(148, width - 170, Math.max(124, height * 0.19))
+    : Math.min(240, width - 110, Math.max(170, height * 0.28));
+  const scriptureLabels = settings.lang === 'ar'
+    ? { verse: 'آية', hadith: 'حديث' }
+    : settings.lang === 'en'
+      ? { verse: 'Verse', hadith: 'Hadith' }
+      : { verse: 'Ayat', hadith: 'Hadis' };
 
   const lampState: LampState = final?.timing === 'first' ? 'first' : final?.timing === 'onTime' ? 'near' : 'later';
   const lampKey = lampState === 'first' ? 'st2_legFirst' : lampState === 'near' ? 'st2_legNear' : 'st2_legLater';
@@ -126,18 +134,32 @@ export default function FocusScreen() {
         <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
           <Segmented testID="focus-mode" value={tab} onChange={setTab} options={[{ key: 'timer', label: t('timer') }, { key: 'qibla', label: t('qibla') }]} />
         </View>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: verseOpen ? 'flex-start' : 'center', padding: 20, gap: 16, alignItems: 'center' }} showsVerticalScrollIndicator={false}>
+        <View style={{ flex: 1, paddingHorizontal: 20, paddingVertical: 12, justifyContent: verseOpen ? 'flex-start' : 'center', alignItems: 'center', gap: 12 }}>
           {tab === 'timer' ? (
-            <FadeIn style={{ alignItems: 'center', gap: 16, alignSelf: 'stretch' }}>
+            <FadeIn style={{ flex: verseOpen ? 1 : 0, alignItems: 'center', gap: 12, alignSelf: 'stretch' }}>
               <FocusRing size={ringSize} fraction={remain / total} label={formatCountdown(remain)} sub={t('remaining')} />
               <Pressable onPress={() => { haptic.tap(); setVerseOpen((v) => !v); }} testID="verse-toggle" style={styles.linkRow} accessibilityRole="button">
                 <MaterialCommunityIcons name="book-open-variant" size={15} color={c.primary} />
                 <T variant="small" color={c.primary} style={{ fontFamily: F.medium }}>{verseOpen ? t('hideVerse') : t('readMore')}</T>
               </Pressable>
               {verseOpen ? (
-                <FadeIn style={{ alignSelf: 'stretch', gap: 10 }}>
-                  <ScriptureCard s={focusVerse} testID="scripture-muminun" />
-                  <ScriptureCard s={focusHadith} testID="scripture-muslim482" />
+                <FadeIn style={{ flex: 1, minHeight: 0, alignSelf: 'stretch', gap: 8 }}>
+                  <Segmented
+                    testID="focus-scripture-tab"
+                    value={scriptureTab}
+                    onChange={setScriptureTab}
+                    options={[
+                      { key: 'verse', label: scriptureLabels.verse },
+                      { key: 'hadith', label: scriptureLabels.hadith },
+                    ]}
+                  />
+                  <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} bounces={false}>
+                    {scriptureTab === 'verse' ? (
+                      <ScriptureCard s={focusVerse} compact testID="scripture-muminun" />
+                    ) : (
+                      <ScriptureCard s={focusHadith} compact testID="scripture-muslim482" />
+                    )}
+                  </ScrollView>
                 </FadeIn>
               ) : null}
             </FadeIn>
@@ -150,7 +172,7 @@ export default function FocusScreen() {
               <QiblaCompass size={Math.min(230, width - 120)} />
             </FadeIn>
           )}
-        </ScrollView>
+        </View>
         <View style={[styles.footer, { paddingBottom: bottom + 14, borderTopColor: c.border, backgroundColor: c.background }]}>
           <Btn label={t('checkInCta')} onPress={complete} testID="finish-early" icon={<Feather name="check" size={18} color={c.primaryForeground} />} />
         </View>

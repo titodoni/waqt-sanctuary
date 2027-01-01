@@ -20,6 +20,8 @@ export interface Scripture {
   edition: { en: string; id: string; ms: string; ar: string };
   /** Optional inline attribution shown under the text (e.g. QuranEnc.com / HadeethEnc.com). */
   credit?: string;
+  /** Optional tappable attribution URL (e.g. https://quranenc.com or https://hadeethenc.com). */
+  creditUrl?: string;
   /** Aliases for existing consumers (ScriptureCard, scriptureLines). Derived from ar and tr. */
   arabic: string;
   meaning: Record<ScriptureLang, string>;
