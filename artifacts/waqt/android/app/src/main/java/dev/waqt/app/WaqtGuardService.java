@@ -124,6 +124,36 @@ public class WaqtGuardService extends Service {
             } else {
                 app.startService(svc);
             }
+        } catch (Exception e) {
+            postFallbackNotification(app, prefs);
+        }
+    }
+
+    private static void postFallbackNotification(Context app, WaqtPrefs prefs) {
+        try {
+            NotificationManager nm = (NotificationManager) app.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(CHANNEL_ID) == null) {
+                NotificationChannel ch = new NotificationChannel(
+                        CHANNEL_ID, "waqt. Prayer Guard", NotificationManager.IMPORTANCE_LOW);
+                ch.setShowBadge(false);
+                nm.createNotificationChannel(ch);
+            }
+            Intent openApp = app.getPackageManager().getLaunchIntentForPackage(app.getPackageName());
+            if (openApp == null) return;
+            openApp.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent pi = PendingIntent.getActivity(
+                    app, 4104, openApp, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            String lang = prefs.getLang();
+            Notification n = new NotificationCompat.Builder(app, CHANNEL_ID)
+                    .setSmallIcon(R.mipmap.ic_launcher)
+                    .setContentTitle(WaqtStrings.notifTitle(lang))
+                    .setContentText(WaqtStrings.notifBody(lang))
+                    .setContentIntent(pi)
+                    .setAutoCancel(true)
+                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                    .build();
+            nm.notify(NOTIFICATION_ID + 1, n);
         } catch (Exception ignored) {
         }
     }

@@ -66,7 +66,7 @@ export function Card({ children, style, onPress, testID, tone = 'card' }: {
   const s = [{ backgroundColor: bg, borderRadius: c.radius, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border, padding: 18 }, style];
   if (!onPress) return <View testID={testID} style={s}>{children}</View>;
   return (
-    <Pressable testID={testID} onPress={() => { haptic.tap(); onPress(); }} style={({ pressed }) => [s, { opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.99 : 1 }] }]}>
+    <Pressable testID={testID} accessibilityRole="button" onPress={() => { haptic.tap(); onPress(); }} style={({ pressed }) => [s, { opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.99 : 1 }] }]}>
       {children}
     </Pressable>
   );
@@ -82,6 +82,8 @@ export function Btn({ label, onPress, kind = 'primary', testID, disabled, style,
     <Pressable
       testID={testID}
       disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
       onPress={() => { haptic.soft(); onPress(); }}
       style={({ pressed }) => [
         styles.btn,
@@ -190,7 +192,7 @@ export function Segmented<K extends string>({ options, value, onChange, testID }
       {options.map((o) => {
         const on = o.key === value;
         return (
-          <Pressable key={o.key} testID={`${testID}-${o.key}`} onPress={() => { haptic.tap(); onChange(o.key); }} style={[styles.segItem, on && { backgroundColor: c.card }]}>
+          <Pressable key={o.key} testID={`${testID}-${o.key}`} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => { haptic.tap(); onChange(o.key); }} style={[styles.segItem, on && { backgroundColor: c.card }]}>
             <T variant="small" color={on ? c.foreground : c.mutedForeground} style={{ fontFamily: F.medium, textAlign: 'center' }}>{o.label}</T>
           </Pressable>
         );
@@ -212,6 +214,7 @@ export function SwitchRow({ title, note, value, onChange, disabled, testID }: {
       <Switch
         testID={testID}
         disabled={disabled}
+        accessibilityLabel={title}
         value={value}
         onValueChange={(v) => { haptic.tap(); onChange(v); }}
         trackColor={{ true: c.primary, false: c.faint }}
@@ -239,7 +242,7 @@ export function Sheet({ visible, onClose, children, testID, scroll, footer }: {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View {...({ dir: dirProps(isRTL).dir } as object)} style={[{ flex: 1, justifyContent: 'flex-end' }, dirProps(isRTL).style]}>
-        <Pressable testID={`${testID}-scrim`} style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]} onPress={onClose} />
+        <Pressable testID={`${testID}-scrim`} accessibilityRole="button" accessibilityLabel="Close" style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]} onPress={onClose} />
         <Animated.View testID={testID} style={[styles.sheet, { backgroundColor: c.card, borderColor: c.border, paddingBottom: bottom + 20, transform: [{ translateY: y }] }]}>
           <View style={[styles.handle, { backgroundColor: c.faint }]} />
           {scroll ? <ScrollView style={{ maxHeight: bodyMax, flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14 }} showsVerticalScrollIndicator={false}>{children}</ScrollView> : <View style={{ gap: 14 }}>{children}</View>}

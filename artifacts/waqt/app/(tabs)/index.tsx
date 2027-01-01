@@ -33,6 +33,8 @@ export default function NowScreen() {
     WaqtGuard.getPermissions()
       .then((p) => { setGuardReady(p.overlay && p.usageAccess); setGuardOff(p.overlay && !p.usageAccess); })
       .catch(() => {});
+    // Wait until schedule is loaded so a pending native check-in is not cleared during initial boot.
+    if (!schedule) return;
     WaqtGuard.consumePendingCheckin()
       .then((res) => {
         if (!res.pending && res.reclaimedMin <= 0) return;

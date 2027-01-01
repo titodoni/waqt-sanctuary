@@ -131,9 +131,9 @@ public final class WaqtPrefs {
     }
 
     public Set<String> getBlockedPackages() {
-        Set<String> stored = prefs.getStringSet(KEY_BLOCKED_PACKAGES, null);
-        if (stored != null && !stored.isEmpty()) {
-            return stored;
+        if (prefs.contains(KEY_BLOCKED_PACKAGES)) {
+            Set<String> stored = prefs.getStringSet(KEY_BLOCKED_PACKAGES, null);
+            return stored != null ? new HashSet<>(stored) : new HashSet<>();
         }
         Set<String> defaults = new HashSet<>();
         defaults.add("com.instagram.android");

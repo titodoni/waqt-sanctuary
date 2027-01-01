@@ -105,13 +105,20 @@ android {
             keyPassword 'android'
         }
         release {
-            // Release key comes from CI secrets (WAQT_*). Without them the build falls back to the debug key.
+            // Release key comes from CI secrets or local env (WAQT_*).
+            // Release builds fail fast if secrets are missing unless -PallowDebugReleaseSigning=true is set.
             def ks = System.getenv('WAQT_KEYSTORE_PATH')
+            def allowDebugFallback = (findProperty('allowDebugReleaseSigning') ?: 'false').toString().toBoolean()
+            def isReleaseTask = gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') }
             if (ks && file(ks).exists()) {
                 storeFile file(ks)
                 storePassword System.getenv('WAQT_STORE_PASSWORD')
                 keyAlias System.getenv('WAQT_KEY_ALIAS')
                 keyPassword System.getenv('WAQT_KEY_PASSWORD')
+            } else if (isReleaseTask && !allowDebugFallback) {
+                throw new GradleException(
+                    "Release signing keystore missing: set WAQT_KEYSTORE_PATH (and WAQT_STORE_PASSWORD, WAQT_KEY_ALIAS, WAQT_KEY_PASSWORD) or pass -PallowDebugReleaseSigning=true for local debug-signed testing."
+                )
             }
         }
     }
@@ -120,7 +127,8 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            signingConfig System.getenv('WAQT_KEYSTORE_PATH') ? signingConfigs.release : signingConfigs.debug
+            def ks = System.getenv('WAQT_KEYSTORE_PATH')
+            signingConfig (ks && file(ks).exists() ? signingConfigs.release : signingConfigs.debug)
             def enableShrinkResources = findProperty('android.enableShrinkResourcesInReleaseBuilds') ?: 'false'
             shrinkResources enableShrinkResources.toBoolean()
             minifyEnabled enableMinifyInReleaseBuilds

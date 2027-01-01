@@ -48,10 +48,12 @@ jobs:
           WAQT_KEY_PASSWORD: ${{ secrets.WAQT_KEY_PASSWORD }}
           WAQT_KEY_ALIAS: ${{ secrets.WAQT_KEY_ALIAS }}
         run: |
-          if [ -n "$WAQT_KEYSTORE_B64" ]; then
-            echo "$WAQT_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/waqt-release.jks"
-            export WAQT_KEYSTORE_PATH="$RUNNER_TEMP/waqt-release.jks"
+          if [ -z "$WAQT_KEYSTORE_B64" ] || [ -z "$WAQT_STORE_PASSWORD" ] || [ -z "$WAQT_KEY_PASSWORD" ] || [ -z "$WAQT_KEY_ALIAS" ]; then
+            echo "::error::Missing required release signing secrets (WAQT_KEYSTORE_B64, WAQT_STORE_PASSWORD, WAQT_KEY_PASSWORD, WAQT_KEY_ALIAS)."
+            exit 1
           fi
+          echo "$WAQT_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/waqt-release.jks"
+          export WAQT_KEYSTORE_PATH="$RUNNER_TEMP/waqt-release.jks"
           cd artifacts/waqt/android
           chmod +x gradlew
           ./gradlew assembleRelease bundleRelease --no-daemon

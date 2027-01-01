@@ -9,7 +9,7 @@ import { useApp, PrayerRecord } from '@/context/AppContext';
 import { useHeading } from '@/hooks/useHeading';
 import type { PlaceKind } from '@/lib/overpass';
 import { clockTime, fetchMosques, kmToMakkah, METHODS, PRAYERS, PrayerKey, PrayerWindow, qiblaBearing, Schedule } from '@/lib/prayer';
-import { Btn, Chip, F, ND, Sheet, Skeleton, SwitchRow, T } from '@/components/ui';
+import { Btn, Chip, F, ND, Sheet, Skeleton, SwitchRow, T, Tag } from '@/components/ui';
 import { haptic } from '@/lib/haptics';
 import { Lamp, LampState } from '@/components/Lamp';
 import { isAtTheCall, recordKind } from '@/lib/state';
@@ -239,8 +239,8 @@ export function PrayerDetailSheet({ window: w, record, now, jumuah, onClose, onE
       </View>
       {record ? (
         <View style={[styles.rowGap, { flexWrap: 'wrap' }]}>
-          {record.congregation ? <Chip label={t(record.congregation === 'jamaah' ? 'jamaah' : 'solo')} active={false} onPress={() => {}} /> : null}
-          {record.place ? <Chip label={t(record.place)} active={false} onPress={() => {}} /> : null}
+          {record.congregation ? <Tag label={t(record.congregation === 'jamaah' ? 'jamaah' : 'solo')} tone="sage" /> : null}
+          {record.place ? <Tag label={t(record.place)} tone="gold" /> : null}
         </View>
       ) : null}
       {open ? <Btn label={record ? t('updateCheckIn') : t('enterPrayer')} onPress={onEnter} testID="detail-enter" /> : null}
@@ -266,7 +266,7 @@ export function MethodSheet({ visible, onClose }: { visible: boolean; onClose: (
       {METHODS.map((m) => {
         const on = m.id === settings.method;
         return (
-          <Pressable key={m.id} testID={`method-${m.id}`} onPress={() => { haptic.tap(); updateSettings({ method: m.id }); onClose(); }}
+          <Pressable key={m.id} testID={`method-${m.id}`} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => { haptic.tap(); updateSettings({ method: m.id }); onClose(); }}
             style={[styles.methodRow, { borderColor: on ? c.primary : c.border, backgroundColor: on ? c.primarySoft : 'transparent' }]}>
             <T style={{ flex: 1, fontFamily: F.body, writingDirection: 'ltr' }}>{m.name}</T>
             {on ? <Feather name="check" size={18} color={c.primary} /> : null}
@@ -417,7 +417,7 @@ export function MosqueSheet({
                 <T variant="small" color={c.primary}>{t(m.kind === 'musholla' ? 'kindMusholla' : 'kindMasjid')}</T>
                 <T variant="small">{Math.round(m.distance)} {unit('m')} · {tp('walkApprox', m.walkMin, { m: m.walkMin })}</T>
               </View>
-              <Pressable testID={`mosque-directions-${m.id}`} onPress={() => openDirections(m.lat, m.lng)} style={[styles.walkBtn, { backgroundColor: c.primarySoft }]}>
+              <Pressable testID={`mosque-directions-${m.id}`} accessibilityRole="button" accessibilityLabel={`${t('directions')}${m.name ? ` · ${m.name}` : ''}`} onPress={() => openDirections(m.lat, m.lng)} style={[styles.walkBtn, { backgroundColor: c.primarySoft }]}>
                 <MaterialCommunityIcons name="walk" size={16} color={c.primary} />
                 <T variant="small" color={c.primary} style={{ fontFamily: F.bold }}>{t('directions')}</T>
               </Pressable>
@@ -479,7 +479,7 @@ export function QiblaCompass({ size = 240, active = true }: { size?: number; act
       {source === 'manual' ? (
         <View style={{ alignSelf: 'stretch', gap: 6 }}>
           <T variant="small">{t('sensorUnavailable')}</T>
-          <Slider testID="heading-slider" minimumValue={0} maximumValue={359} step={1} value={heading} onValueChange={setManual}
+          <Slider testID="heading-slider" accessibilityLabel={t('manualSource')} minimumValue={0} maximumValue={359} step={1} value={heading} onValueChange={setManual}
             minimumTrackTintColor={c.primary} maximumTrackTintColor={c.border} thumbTintColor={c.primary} />
         </View>
       ) : null}

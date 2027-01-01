@@ -93,26 +93,37 @@ function serveManifest(platform, res) {
   res.end(manifest);
 }
 
+const SECURITY_HEADERS = {
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'x-frame-options': 'DENY',
+};
+
+function sanitizeHost(rawHost) {
+  const host = String(rawHost || 'localhost').trim();
+  return /^[a-zA-Z0-9._:-]+$/.test(host) ? host : 'localhost';
+}
+
 function serveLandingPage(req, res, landingPageTemplate, appName) {
-  const forwardedProto = req.headers['x-forwarded-proto'];
-  const protocol = forwardedProto || 'https';
-  const host = req.headers['x-forwarded-host'] || req.headers['host'];
+  const rawProto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim().toLowerCase();
+  const protocol = rawProto === 'http' ? 'http' : 'https';
+  const host = sanitizeHost(req.headers['x-forwarded-host'] || req.headers['host']);
   const baseUrl = `${protocol}://${host}`;
   const expsUrl = `exps://${host}${basePath}`;
 
   const html = landingPageTemplate
-    .replace(/BASE_URL_PLACEHOLDER/g, baseUrl)
+    .replace(/BASE_URL_PLACEHOLDER/g, escapeHtml(baseUrl))
     .replace(/EXPS_URL_ATTRIBUTE_PLACEHOLDER/g, escapeHtml(expsUrl))
     .replace(/EXPS_URL_JSON_PLACEHOLDER/g, toScriptString(expsUrl))
     .replace(/APP_NAME_PLACEHOLDER/g, escapeHtml(appName));
 
-  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...SECURITY_HEADERS });
   res.end(html);
 }
 
 function sendFile(filePath, res, cacheControl) {
   const ext = path.extname(filePath).toLowerCase();
-  const headers = { 'content-type': MIME_TYPES[ext] || 'application/octet-stream' };
+  const headers = { 'content-type': MIME_TYPES[ext] || 'application/octet-stream', ...SECURITY_HEADERS };
   if (cacheControl) headers['cache-control'] = cacheControl;
   res.writeHead(200, headers);
   fs.createReadStream(filePath).pipe(res);
@@ -165,11 +176,20 @@ function serveWebBuild(urlPath, res) {
 }
 
 const PRIVACY_PATH = path.resolve(__dirname, 'templates', 'privacy.html');
+const TERMS_PATH = path.resolve(__dirname, 'templates', 'terms.html');
+const privacyHtml = fs.existsSync(PRIVACY_PATH) ? fs.readFileSync(PRIVACY_PATH) : null;
+const termsHtml = fs.existsSync(TERMS_PATH) ? fs.readFileSync(TERMS_PATH) : null;
 const landingPageTemplate = fs.readFileSync(TEMPLATE_PATH, 'utf-8');
 const appName = getAppName();
 
 const server = http.createServer((req, res) => {
-  const url = new URL(req.url || '/', `http://${req.headers.host}`);
+  let url;
+  try {
+    url = new URL(req.url || '/', `http://${sanitizeHost(req.headers.host)}`);
+  } catch {
+    res.writeHead(400, SECURITY_HEADERS);
+    return res.end('Bad Request');
+  }
   let pathname = url.pathname;
 
   if (basePath && pathname.startsWith(basePath)) {
@@ -194,9 +214,14 @@ const server = http.createServer((req, res) => {
   }
 
   // Public privacy policy (Play Store requires a stable URL). Matches case-insensitively.
-  if (['/privacy', '/privacy/', '/privacy.html', '/privacy.md'].includes(pathname.toLowerCase())) {
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' });
-    return res.end(fs.readFileSync(PRIVACY_PATH));
+  if (privacyHtml && ['/privacy', '/privacy/', '/privacy.html', '/privacy.md'].includes(pathname.toLowerCase())) {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600', ...SECURITY_HEADERS });
+    return res.end(privacyHtml);
+  }
+
+  if (termsHtml && ['/terms', '/terms/', '/terms.html'].includes(pathname.toLowerCase())) {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600', ...SECURITY_HEADERS });
+    return res.end(termsHtml);
   }
 
   if (serveStaticFile(pathname, res)) return;

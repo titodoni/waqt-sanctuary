@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Constants from 'expo-constants';
 import { AppState, Platform, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
+import { WEBSITE_URL } from '@/lib/links';
 import { Gender, useApp } from '@/context/AppContext';
 import { useColors } from '@/hooks/useColors';
 import { useLocationSync } from '@/hooks/useLocationSync';
@@ -81,8 +81,7 @@ export default function YouScreen() {
   };
 
   const invite = async () => {
-    const url = Linking.createURL('/');
-    try { await Share.share({ message: t('inviteMessage', { url }) }); } catch {}
+    try { await Share.share({ message: t('inviteMessage', { url: WEBSITE_URL }) }); } catch {}
   };
 
   const doSaveToDevice = async () => {

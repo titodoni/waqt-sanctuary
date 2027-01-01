@@ -176,7 +176,15 @@ export default function TakeoverScreen() {
       <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: bottom + 16, gap: 12 }} testID="takeover-actions">
         <Btn label={t('enterPrayer')} onPress={begin} testID="begin-khushu" icon={<MaterialCommunityIcons name="lamp" size={18} color={c.primaryForeground} />} />
 
-        <Pressable testID="hold-snooze" onPressIn={pressIn} onPressOut={pressOut} accessibilityRole="button" accessibilityHint={t('holdSnooze')}
+        <Pressable
+          testID="hold-snooze"
+          onPressIn={pressIn}
+          onPressOut={pressOut}
+          accessibilityRole="button"
+          accessibilityLabel={holdText}
+          accessibilityHint={t('holdSnooze')}
+          accessibilityActions={[{ name: 'activate', label: t('snoozeWhy') }]}
+          onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'activate') { haptic.warn(); setReasonOpen(true); } }}
           style={[styles.hold, { borderColor: holding ? c.primary : c.border, backgroundColor: c.card }]}>
           <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.badgeGold, width: hold.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
           <MaterialCommunityIcons name="gesture-tap-hold" size={17} color={c.textSoft} />
