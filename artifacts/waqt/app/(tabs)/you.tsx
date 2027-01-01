@@ -210,8 +210,36 @@ export default function YouScreen() {
               </Pressable>
               <Divider />
               <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('blockedApps')}</T>
-              <View style={styles.wrap}>
-                {APPS.map((a) => <Chip key={a} label={a} active={settings.blockedApps.includes(a)} onPress={() => toggleApp(a)} testID={`app-${a}`} />)}
+              <View style={styles.appGrid}>
+                {APPS.map((a) => {
+                  const active = settings.blockedApps.includes(a);
+                  return (
+                    <Pressable
+                      key={a}
+                      testID={`app-${a}`}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      onPress={() => { haptic.tap(); toggleApp(a); }}
+                      style={[
+                        styles.appTile,
+                        {
+                          backgroundColor: active ? c.primary : c.card,
+                          borderColor: active ? c.primary : c.border,
+                        },
+                      ]}
+                    >
+                      {active ? <Feather name="check" size={12} color={c.primaryForeground} /> : null}
+                      <T
+                        variant="small"
+                        numberOfLines={1}
+                        color={active ? c.primaryForeground : c.foreground}
+                        style={{ fontFamily: active ? F.bold : F.medium, fontSize: 12.5, flexShrink: 1 }}
+                      >
+                        {a}
+                      </T>
+                    </Pressable>
+                  );
+                })}
               </View>
               <T variant="small">{t('blockedNote')}</T>
             </>
@@ -415,6 +443,20 @@ export default function YouScreen() {
 const styles = StyleSheet.create({
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  appGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  appTile: {
+    width: '31.2%',
+    flexGrow: 1,
+    minHeight: 40,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   statusBox: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, borderWidth: 1, minHeight: 56 },
   statusDot: { width: 10, height: 10, borderRadius: 5 },
