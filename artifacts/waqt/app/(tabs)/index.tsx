@@ -176,19 +176,18 @@ export default function NowScreen() {
         ) : schedule ? (
           <FadeIn delay={60}>
             <SectionCard tone="gold" style={{ gap: 8, paddingTop: 10, paddingHorizontal: 12, paddingBottom: 10 }} testID="arc-card">
-              <View style={styles.statusRow}>
-                <View style={[styles.badge, { borderColor: c.border }]}>
-                  <T variant="small" color={c.foreground} style={{ fontSize: 11.5, fontFamily: F.medium, writingDirection: 'ltr' }}>{authority} · {place}</T>
+              <View style={[styles.statusRow, { justifyContent: 'space-between', gap: 8 }]}>
+                <View style={[styles.badge, { borderColor: c.border, flexShrink: 1, minWidth: 0 }]}>
+                  <T variant="small" color={c.foreground} numberOfLines={1} ellipsizeMode="tail" style={{ fontSize: 11.5, fontFamily: F.medium, writingDirection: 'ltr' }}>{authority} · {place}</T>
                 </View>
-                <View style={{ flex: 1 }} />
                 {isCached ? (
-                  <Pressable testID="times-refresh" onPress={refetch} hitSlop={12} style={styles.statusRow} accessibilityLabel={t('retry')}>
+                  <Pressable testID="times-refresh" onPress={refetch} hitSlop={12} style={[styles.statusRow, { flexShrink: 0 }]} accessibilityLabel={t('retry')}>
                     <View style={[styles.dot, { backgroundColor: c.destructive }]} />
                     <T variant="small" style={{ fontSize: 11.5 }}>{t('cachedTimes')}</T>
                     <Feather name="refresh-cw" size={12} color={fetching ? c.faint : c.primary} />
                   </Pressable>
                 ) : (
-                  <View style={styles.statusRow}>
+                  <View style={[styles.statusRow, { flexShrink: 0 }]}>
                     <Tag tone="sage" icon="check" label={t('prayedToday', { n: prayedCount })} />
                   </View>
                 )}
