@@ -73,12 +73,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          BUILD_DATE="$(date -u '+%Y-%m-%d %H:%M UTC')"
           if gh release view latest-apk >/dev/null 2>&1; then
-            git tag -f latest-apk "${{ github.sha }}"
-            git push -f origin refs/tags/latest-apk
-            gh release upload latest-apk waqt.apk waqt.aab --clobber
-          else
-            gh release create latest-apk waqt.apk waqt.aab \
-              --title "waqt. Native Android APK" \
-              --notes "Standalone native React Native Android APK/AAB with Usage Access prayer-window guard (no AccessibilityService)."
+            gh release delete latest-apk --yes --cleanup-tag || true
           fi
+          gh release create latest-apk waqt.apk waqt.aab \
+            --latest \
+            --target "${{ github.sha }}" \
+            --title "waqt. Native Android APK (${SHORT_SHA})" \
+            --notes "Latest signed Android APK & AAB built from \`main\` (\`${SHORT_SHA}\`) on ${BUILD_DATE}."
