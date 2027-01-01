@@ -9,10 +9,13 @@ Calm, private, anti-riyaa prayer-on-time companion for Muslims: Expo / React Nat
 - **4 languages:** English, Bahasa Indonesia, Bahasa Melayu, and Arabic (RTL), with Obsidian Dark and Alabaster Light themes.
 - **Private by design:** No accounts, no ads, no analytics, no public leaderboards.
 
-## Islamic Content Sources & Licensing
-- **Quran translations** are fetched at runtime from **[QuranEnc.com](https://quranenc.com)** (IslamHouse.com / Islamic Content Service Association in Languages) and cached locally on the user's device.
-- **Hadith** are fetched at runtime from **[HadeethEnc.com](https://hadeethenc.com)** (IslamHouse.com / Islamic Content Service Association in Languages) and cached locally on the user's device.
-- **No QuranEnc.com or HadeethEnc.com text is stored in this repository as data files.** All texts from QuranEnc.com and HadeethEnc.com remain subject to their own terms of use and are **not** covered by this repository's code license.
+## Content sources
+
+Indonesian Qur'an meaning translations in this app come from [QuranEnc.com](https://quranenc.com). Hadith texts come from [HadeethEnc.com](https://hadeethenc.com). Their texts are shown as published, free for every user, and follow IslamHouse terms, not this project's code licence. No QuranEnc or HadeethEnc text is stored in this repository; the app fetches it from their API and caches it on the user's device.
+
+### Release checklist (IslamHouse attribution)
+- Before each release, check [QuranEnc.com](https://quranenc.com) for a newer translation version and update the fallback version shown in attribution (`artifacts/waqt/lib/islamicContent.ts`).
+- Report any text errors found to IslamHouse by replying on the written permission email thread.
 
 ## Development
 This workspace uses `pnpm` only.

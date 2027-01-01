@@ -48,6 +48,9 @@ export const JUMUAH_AYAH: AyahRef = {
 /** HadeethEnc category 268: Supplications & Remembrances (Doa dan Zikir). */
 export const HADEETHENC_DHIKR_CATEGORY_ID = '268';
 
+export const QURANENC_URL = 'https://quranenc.com';
+export const HADEETHENC_URL = 'https://hadeethenc.com';
+
 /**
  * Picks a random item from `pool` that is NOT in `recentIds`.
  * If all items in `pool` have been seen recently, avoids the most recently shown items
@@ -87,18 +90,18 @@ export function recordSeen(recentIds: readonly string[], id: string, maxHistory 
 
 /**
  * Required QuranEnc attribution where the translation appears:
- * Translation name, version number, and "Sumber: QuranEnc.com" / "Source: QuranEnc.com".
+ * "Terjemahan makna Al-Qur'an: <name>, versi <version>. Sumber: QuranEnc.com"
  */
 export function formatQuranEncAttribution(name: string, version: string, lang: ScriptureLang): string {
   const cleanName = name.trim();
   const cleanVer = version.trim();
   if (lang === 'id' || lang === 'ms') {
-    return `${cleanName}, versi ${cleanVer} · Sumber: QuranEnc.com`;
+    return `Terjemahan makna Al-Qur'an: ${cleanName}, versi ${cleanVer}. Sumber: QuranEnc.com`;
   }
   if (lang === 'ar') {
-    return `${cleanName} (${cleanVer}) · المصدر: QuranEnc.com`;
+    return `ترجمة معاني القرآن: ${cleanName}، الإصدار ${cleanVer}. المصدر: QuranEnc.com`;
   }
-  return `${cleanName}, v${cleanVer} · Source: QuranEnc.com`;
+  return `Qur'an meaning translation: ${cleanName}, v${cleanVer}. Source: QuranEnc.com`;
 }
 
 /**
@@ -108,10 +111,10 @@ export function formatQuranEncAttribution(name: string, version: string, lang: S
 export function formatHadeethEncAttribution(attribution: string, lang: ScriptureLang): string {
   const clean = attribution.trim();
   if (lang === 'id' || lang === 'ms') {
-    return clean ? `${clean} · Sumber: HadeethEnc.com` : 'Sumber: HadeethEnc.com';
+    return clean ? `${clean}. Sumber: HadeethEnc.com` : 'Sumber: HadeethEnc.com';
   }
   if (lang === 'ar') {
-    return clean ? `${clean} · المصدر: HadeethEnc.com` : 'المصدر: HadeethEnc.com';
+    return clean ? `${clean}. المصدر: HadeethEnc.com` : 'المصدر: HadeethEnc.com';
   }
-  return clean ? `${clean} · Source: HadeethEnc.com` : 'Source: HadeethEnc.com';
+  return clean ? `${clean}. Source: HadeethEnc.com` : 'Source: HadeethEnc.com';
 }

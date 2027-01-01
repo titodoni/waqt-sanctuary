@@ -49,18 +49,22 @@ test('recordSeen deduplicates and caps history at maxHistory', () => {
 test('QuranEnc attribution includes name, version, and Sumber: QuranEnc.com', () => {
   assert.equal(
     formatQuranEncAttribution('Kementerian Agama', '1.0.1', 'id'),
-    'Kementerian Agama, versi 1.0.1 · Sumber: QuranEnc.com',
+    "Terjemahan makna Al-Qur'an: Kementerian Agama, versi 1.0.1. Sumber: QuranEnc.com",
+  );
+  assert.equal(
+    formatQuranEncAttribution('Sabiq Company', '1.1.3', 'id'),
+    "Terjemahan makna Al-Qur'an: Sabiq Company, versi 1.1.3. Sumber: QuranEnc.com",
   );
   assert.equal(
     formatQuranEncAttribution('Rowwad Translation Center', '1.0.22', 'en'),
-    'Rowwad Translation Center, v1.0.22 · Source: QuranEnc.com',
+    "Qur'an meaning translation: Rowwad Translation Center, v1.0.22. Source: QuranEnc.com",
   );
 });
 
 test('HadeethEnc attribution includes narrator/publisher and Sumber: HadeethEnc.com', () => {
   assert.equal(
     formatHadeethEncAttribution('HR. Muslim', 'id'),
-    'HR. Muslim · Sumber: HadeethEnc.com',
+    'HR. Muslim. Sumber: HadeethEnc.com',
   );
   assert.equal(
     formatHadeethEncAttribution('', 'id'),
@@ -68,6 +72,6 @@ test('HadeethEnc attribution includes narrator/publisher and Sumber: HadeethEnc.
   );
   assert.equal(
     formatHadeethEncAttribution('Narrated by Muslim', 'en'),
-    'Narrated by Muslim · Source: HadeethEnc.com',
+    'Narrated by Muslim. Source: HadeethEnc.com',
   );
 });

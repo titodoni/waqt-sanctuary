@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import {
-  Animated, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Switch, Text, TextStyle, useWindowDimensions, View, ViewStyle,
+  Animated, Linking, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Switch, Text, TextStyle, useWindowDimensions, View, ViewStyle,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -253,27 +253,86 @@ export function Sheet({ visible, onClose, children, testID, scroll, footer }: {
   );
 }
 
-export function ScriptureCard({ s, testID }: { s: Scripture; testID?: string }) {
+function resolveCreditUrl(s: Scripture): string | undefined {
+  if (s.creditUrl) return s.creditUrl;
+  if (!s.credit) return undefined;
+  if (s.credit.includes('QuranEnc.com')) return 'https://quranenc.com';
+  if (s.credit.includes('HadeethEnc.com')) return 'https://hadeethenc.com';
+  return undefined;
+}
+
+export function ScriptureCard({ s, testID, compact = false }: { s: Scripture; testID?: string; compact?: boolean }) {
   const c = useColors();
   const { settings } = useApp();
   const lang = settings.lang;
+  const creditUrl = resolveCreditUrl(s);
+  const creditDomain = s.credit?.includes('QuranEnc.com')
+    ? 'QuranEnc.com'
+    : s.credit?.includes('HadeethEnc.com')
+      ? 'HadeethEnc.com'
+      : null;
+
+  const openCredit = () => {
+    if (!creditUrl) return;
+    Linking.openURL(creditUrl).catch(() => {});
+  };
+
   return (
-    <View testID={testID} style={[styles.scripture, { borderColor: c.border, backgroundColor: c.card }]}>
-      <T variant="small" color={c.primary} style={{ textAlign: 'center', fontSize: 12, fontFamily: lang === 'ar' ? F.arabicBold : F.bold, letterSpacing: 0.3 }}>
+    <View
+      testID={testID}
+      style={[
+        styles.scripture,
+        compact && styles.scriptureCompact,
+        { borderColor: c.border, backgroundColor: c.card },
+      ]}
+    >
+      <T variant="small" color={c.primary} style={{ textAlign: 'center', fontSize: 11.5, fontFamily: lang === 'ar' ? F.arabicBold : F.bold, letterSpacing: 0.3 }}>
         {s.source[lang]}
       </T>
       {s.arabic ? (
-        <Text style={{ fontFamily: F.arabic, fontSize: 22, lineHeight: 42, color: c.foreground, textAlign: 'center', writingDirection: 'rtl' }}>{s.arabic}</Text>
+        <Text
+          style={{
+            fontFamily: F.arabic,
+            fontSize: compact ? 18 : 20,
+            lineHeight: compact ? 31 : 36,
+            color: c.foreground,
+            textAlign: 'center',
+            writingDirection: 'rtl',
+          }}
+        >
+          {s.arabic}
+        </Text>
       ) : null}
       {scriptureLines(s, lang).map((line) => (
-        <T key={line} variant="small" style={{ textAlign: 'center', fontStyle: 'italic' }} color={c.secondaryForeground}>
+        <T
+          key={line}
+          variant="small"
+          style={{ textAlign: 'center', fontStyle: 'italic', fontSize: compact ? 12.5 : 13, lineHeight: compact ? 18 : 20 }}
+          color={c.secondaryForeground}
+        >
           {line}
         </T>
       ))}
       {s.credit ? (
-        <T variant="small" style={{ textAlign: 'center', fontSize: 11, opacity: 0.8 }} color={c.textSoft}>
-          {s.credit}
-        </T>
+        creditUrl && creditDomain ? (
+          <Pressable
+            onPress={openCredit}
+            accessibilityRole="link"
+            accessibilityLabel={s.credit}
+            hitSlop={6}
+            style={{ alignSelf: 'center', paddingTop: 2 }}
+          >
+            <T variant="small" style={{ textAlign: 'center', fontSize: 10.5, lineHeight: 15, opacity: 0.88 }} color={c.textSoft}>
+              {s.credit.split(creditDomain)[0]}
+              <Text style={{ color: c.primary, textDecorationLine: 'underline' }}>{creditDomain}</Text>
+              {s.credit.split(creditDomain)[1] ?? ''}
+            </T>
+          </Pressable>
+        ) : (
+          <T variant="small" style={{ textAlign: 'center', fontSize: 10.5, lineHeight: 15, opacity: 0.82 }} color={c.textSoft}>
+            {s.credit}
+          </T>
+        )
       ) : null}
     </View>
   );
@@ -319,5 +378,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 6, minHeight: 48 },
   sheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 22, paddingTop: 10, borderWidth: StyleSheet.hairlineWidth },
   handle: { width: 38, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 14 },
-  scripture: { borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, padding: 18, gap: 8 },
+  scripture: { borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, padding: 14, gap: 6 },
+  scriptureCompact: { borderRadius: 16, paddingVertical: 11, paddingHorizontal: 14, gap: 5 },
 });
