@@ -163,7 +163,7 @@ export default function StatsScreen() {
   const fs = isRTL ? 24 : 25;
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.background }} {...(dirProps(isRTL) as object)}>
+    <View {...({ dir: dirProps(isRTL).dir } as object)} style={[{ flex: 1, backgroundColor: c.background }, dirProps(isRTL).style]}>
       <ScheduleProbe todayKey={todayKey} onChange={setToday} />
       <ScrollView contentContainerStyle={{ paddingTop: top + 14, paddingBottom: bottom + 110, paddingHorizontal: 18, gap: 14 }} showsVerticalScrollIndicator={false}>
         <T variant="display" style={{ fontSize: 30 }}>{t('st2_title')}</T>

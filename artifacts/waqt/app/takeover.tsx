@@ -112,7 +112,7 @@ export default function TakeoverScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.background }} testID="takeover-screen">
       <AmbientGlow tint={sky} height={top + 360} />
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: top + 12, paddingBottom: 16, paddingHorizontal: 20, gap: 16 }} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: top + 8, paddingBottom: 16, paddingHorizontal: 20, gap: 12 }} showsVerticalScrollIndicator={false}>
         <View style={styles.topRow}>
           <View style={[styles.badge, { borderColor: c.border }]}>
             <T variant="small" color={c.textSoft} style={{ fontSize: 12, fontFamily: F.medium }}>{t('prepBadge')}</T>
@@ -130,12 +130,12 @@ export default function TakeoverScreen() {
         {loading ? (
           <Skeleton h={110} />
         ) : (
-          <FadeIn style={{ alignItems: 'center', gap: 8, paddingTop: 8 }}>
-            <View style={{ width: 112, height: 112, alignItems: 'center', justifyContent: 'center' }} testID="takeover-lamp">
+          <FadeIn style={{ alignItems: 'center', gap: 6, paddingTop: 2 }}>
+            <View style={{ width: 88, height: 88, alignItems: 'center', justifyContent: 'center' }} testID="takeover-lamp">
               {target ? (
-                <Lamp state="first" size={84} next ignite />
+                <Lamp state="first" size={72} next ignite />
               ) : (
-                <MaterialCommunityIcons name="moon-waning-crescent" size={48} color={c.primary} />
+                <MaterialCommunityIcons name="moon-waning-crescent" size={44} color={c.primary} />
               )}
             </View>
             <T variant="display" style={{ textAlign: 'center' }}>
@@ -144,8 +144,8 @@ export default function TakeoverScreen() {
             {openedApp ? <T variant="small" style={{ textAlign: 'center', maxWidth: 300 }}>{t('openedApp', { a: openedApp })}</T> : null}
             {target ? (
               <View style={[styles.appChip, { backgroundColor: c.cardRaised, borderColor: c.border }]} testID="takeover-chip">
-                {openedApp ? <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{openedApp} ·</T> : null}
-                <T variant="small" color={c.textSoft} style={{ fontVariant: ['tabular-nums'] }}>
+                <T variant="small" color={c.textSoft} numberOfLines={1} style={{ fontVariant: ['tabular-nums'], textAlign: 'center' }}>
+                  {openedApp ? `${openedApp} · ` : ''}
                   {active
                     ? `${active.prayer === 'fajr' ? t('shuruqIn') : t('closesIn', { p: pName })} ${formatCountdown(active.end - now)}`
                     : `${t('beginsIn', { p: pName })} ${formatCountdown(target.start - now)}`}
@@ -158,7 +158,23 @@ export default function TakeoverScreen() {
         <View style={{ gap: 8 }}>
           <T variant="small">{t('duration')}</T>
           <View style={styles.chips}>
-            {options.map((m) => <Chip key={m} label={t('minutes', { n: m })} active={duration === m} onPress={() => setDuration(m)} testID={`duration-${m}`} />)}
+            {options.map((m) => {
+              const on = duration === m;
+              return (
+                <Pressable
+                  key={m}
+                  testID={`duration-${m}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => { haptic.tap(); setDuration(m); }}
+                  style={[styles.durChip, { backgroundColor: on ? c.primary : c.secondary, borderColor: on ? c.primary : c.border }]}
+                >
+                  <T variant="small" numberOfLines={1} color={on ? c.primaryForeground : c.secondaryForeground} style={{ fontFamily: on ? F.bold : F.medium, fontSize: 13 }}>
+                    {t('minutes', { n: m })}
+                  </T>
+                </Pressable>
+              );
+            })}
           </View>
         </View>
 
@@ -208,7 +224,8 @@ export default function TakeoverScreen() {
 const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   badge: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
-  appChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, paddingHorizontal: 14, minHeight: 36, flexWrap: 'wrap', justifyContent: 'center' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  appChip: { alignSelf: 'center', maxWidth: '94%', borderWidth: StyleSheet.hairlineWidth, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, justifyContent: 'center', alignItems: 'center' },
+  chips: { flexDirection: 'row', gap: 6 },
+  durChip: { flex: 1, minHeight: 44, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   hold: { minHeight: 56, borderRadius: 999, borderWidth: 1, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 },
 });

@@ -384,7 +384,7 @@ export function MosqueSheet({
         ))}
       </View>
       {q.isLoading ? (
-        <View style={{ gap: 10 }}>{[0, 1, 2].map((i) => <Skeleton key={i} h={62} />)}</View>
+        <View style={{ gap: 10, paddingBottom: 14 }}>{[0, 1, 2].map((i) => <Skeleton key={i} h={62} />)}</View>
       ) : q.isError ? (
         <View style={{ gap: 10, alignItems: 'flex-start' }}>
           <T>{t('mosqueError')}</T>
@@ -404,7 +404,7 @@ export function MosqueSheet({
           </View>
         </View>
       ) : (
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 10, paddingBottom: 14 }}>
           {places.slice(0, 25).map((m) => (
             <View key={m.id} style={[styles.mosqueRow, { borderColor: c.border }]} testID={`mosque-${m.id}`}>
               <View style={[styles.iconWell, { backgroundColor: c.primarySoft }]}>

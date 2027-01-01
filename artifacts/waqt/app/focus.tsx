@@ -126,7 +126,7 @@ export default function FocusScreen() {
         <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
           <Segmented testID="focus-mode" value={tab} onChange={setTab} options={[{ key: 'timer', label: t('timer') }, { key: 'qibla', label: t('qibla') }]} />
         </View>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, gap: 16, alignItems: 'center' }} showsVerticalScrollIndicator={false}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: verseOpen ? 'flex-start' : 'center', padding: 20, gap: 16, alignItems: 'center' }} showsVerticalScrollIndicator={false}>
           {tab === 'timer' ? (
             <FadeIn style={{ alignItems: 'center', gap: 16, alignSelf: 'stretch' }}>
               <FocusRing size={ringSize} fraction={remain / total} label={formatCountdown(remain)} sub={t('remaining')} />
