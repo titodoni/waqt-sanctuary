@@ -13,6 +13,7 @@ Your settings, chosen apps, prayer log, rest days, streaks, snoozes and focus se
 ## What leaves your device
 - **Prayer times:** your latitude and longitude (or the city you enter) and the calculation method are sent to the Aladhan API (`api.aladhan.com`).
 - **Nearby masjid and musholla:** your coordinates are sent to OpenStreetMap Overpass servers to find places nearby.
+- **Quran verses and Hadith:** fetched at runtime from **QuranEnc.com** and **HadeethEnc.com** (no personal data is sent) and cached locally on your device.
 - **Qibla:** calculated on the phone. Nothing is sent.
 These services receive your IP address and coordinates under their own policies. We do not run a server that stores them and we do not link them to you. You can decline location permission and enter a city instead.
 

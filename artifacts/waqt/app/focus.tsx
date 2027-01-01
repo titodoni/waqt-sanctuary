@@ -8,6 +8,7 @@ import { useColors } from '@/hooks/useColors';
 import { useNow } from '@/hooks/usePrayerTimes';
 import { formatCountdown } from '@/lib/prayer';
 import { DHIKR, SCRIPTURE } from '@/lib/i18n';
+import { useRotatingHadith, useRotatingVerse } from '@/lib/islamicContent';
 import { haptic } from '@/lib/haptics';
 import { Btn, Card, F, FadeIn, ND, ScriptureCard, Segmented, T, Tag, useWebInsets } from '@/components/ui';
 import { Lamp, LampState } from '@/components/Lamp';
@@ -24,6 +25,8 @@ export default function FocusScreen() {
   const { t, tp, focus, settings, endFocus, logFocus, saveRecord, getRecord, addNote, isRTL } = useApp();
   const { top, bottom } = useWebInsets();
   const { width, height } = useWindowDimensions();
+  const focusVerse = useRotatingVerse(settings.lang, SCRIPTURE.muminun1);
+  const focusHadith = useRotatingHadith(settings.lang, SCRIPTURE.muslim482);
   const now = useNow(500);
   const [sess] = useState<FocusSession | null>(focus);
   const [phase, setPhase] = useState<Phase>('focus');
@@ -133,8 +136,8 @@ export default function FocusScreen() {
               </Pressable>
               {verseOpen ? (
                 <FadeIn style={{ alignSelf: 'stretch', gap: 10 }}>
-                  <ScriptureCard s={SCRIPTURE.muminun1} testID="scripture-muminun" />
-                  <ScriptureCard s={SCRIPTURE.muslim482} testID="scripture-muslim482" />
+                  <ScriptureCard s={focusVerse} testID="scripture-muminun" />
+                  <ScriptureCard s={focusHadith} testID="scripture-muslim482" />
                 </FadeIn>
               ) : null}
             </FadeIn>

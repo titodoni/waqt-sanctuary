@@ -27,4 +27,5 @@ Calm, private, anti-riyaa prayer-on-time companion: Expo / React Native app (`ar
 - **Copy & tone**: Calm, zero-guilt; CTA is **Enter Prayer** (never "Lock In & Pray"). Malay uses *Solat*.
 - **Languages & themes**: EN / ID / MS / AR (with automatic RTL mirroring) and Obsidian Dark / Alabaster Light themes.
 - **Honest scope**: Web build is a browser simulation; real system-level app blocking is Android-only via the APK (`WaqtGuard` inspects only foreground app package names, never screen content).
+- **Islamic content sources**: Quran translations are fetched at runtime from **QuranEnc.com** and Hadith from **HadeethEnc.com** (cached locally on the user's device; no QuranEnc/HadeethEnc text is committed to this repository). Their text remains subject to IslamHouse / QuranEnc / HadeethEnc terms, not the code license.
 - **Toolchain**: Workspace uses `pnpm` only (`npm` is blocked by preinstall). Android Gradle builds require JDK 21 (`/usr/lib/jvm/java-21-openjdk-amd64`), not JDK 25.

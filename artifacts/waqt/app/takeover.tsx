@@ -7,6 +7,7 @@ import { useColors } from '@/hooks/useColors';
 import { isFridayFor, usePrayerTimes } from '@/hooks/usePrayerTimes';
 import { formatCountdown } from '@/lib/prayer';
 import { SCRIPTURE } from '@/lib/i18n';
+import { useRotatingVerse } from '@/lib/islamicContent';
 import { haptic } from '@/lib/haptics';
 import { hasNativeAndroidGuard } from '@/lib/nativeGuard';
 import { Btn, Chip, F, FadeIn, ScriptureCard, Sheet, Skeleton, T, useWebInsets } from '@/components/ui';
@@ -104,7 +105,8 @@ export default function TakeoverScreen() {
   };
 
   const { height: winH } = useWindowDimensions();
-  const verse = jumuah ? SCRIPTURE.jumuah9 : SCRIPTURE.nisa103;
+  const fallbackVerse = jumuah ? SCRIPTURE.jumuah9 : SCRIPTURE.nisa103;
+  const verse = useRotatingVerse(settings.lang, fallbackVerse, { jumuah });
   const holdText = !holding ? t('holdSnooze') : phase === 0 ? t('holdP1') : phase === 1 ? t('holdP2') : t('holdP3');
 
   return (

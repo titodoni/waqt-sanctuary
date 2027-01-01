@@ -18,6 +18,8 @@ export interface Scripture {
   source: Record<ScriptureLang, string>;
   /** Named edition of each translation (and Arabic). */
   edition: { en: string; id: string; ms: string; ar: string };
+  /** Optional inline attribution shown under the text (e.g. QuranEnc.com / HadeethEnc.com). */
+  credit?: string;
   /** Aliases for existing consumers (ScriptureCard, scriptureLines). Derived from ar and tr. */
   arabic: string;
   meaning: Record<ScriptureLang, string>;

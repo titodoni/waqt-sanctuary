@@ -259,12 +259,19 @@ export function ScriptureCard({ s, testID }: { s: Scripture; testID?: string }) 
       <T variant="small" color={c.primary} style={{ textAlign: 'center', fontSize: 12, fontFamily: lang === 'ar' ? F.arabicBold : F.bold, letterSpacing: 0.3 }}>
         {s.source[lang]}
       </T>
-      <Text style={{ fontFamily: F.arabic, fontSize: 22, lineHeight: 42, color: c.foreground, textAlign: 'center', writingDirection: 'rtl' }}>{s.arabic}</Text>
+      {s.arabic ? (
+        <Text style={{ fontFamily: F.arabic, fontSize: 22, lineHeight: 42, color: c.foreground, textAlign: 'center', writingDirection: 'rtl' }}>{s.arabic}</Text>
+      ) : null}
       {scriptureLines(s, lang).map((line) => (
         <T key={line} variant="small" style={{ textAlign: 'center', fontStyle: 'italic' }} color={c.secondaryForeground}>
           {line}
         </T>
       ))}
+      {s.credit ? (
+        <T variant="small" style={{ textAlign: 'center', fontSize: 11, opacity: 0.8 }} color={c.textSoft}>
+          {s.credit}
+        </T>
+      ) : null}
     </View>
   );
 }
