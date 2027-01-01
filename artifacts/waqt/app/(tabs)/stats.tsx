@@ -159,29 +159,29 @@ export default function StatsScreen() {
     { key: 'h', n: facts.home, icon: 'home', label: t('st2_togH') },
   ].filter((x) => x.n > 0);
 
-  const lh = isRTL ? 40 : 32;
-  const fs = isRTL ? 24 : 25;
+  const lh = isRTL ? 34 : 28;
+  const fs = isRTL ? 21 : 22;
 
   return (
     <View {...({ dir: dirProps(isRTL).dir } as object)} style={[{ flex: 1, backgroundColor: c.background }, dirProps(isRTL).style]}>
       <ScheduleProbe todayKey={todayKey} onChange={setToday} />
-      <ScrollView contentContainerStyle={{ paddingTop: top + 14, paddingBottom: bottom + 110, paddingHorizontal: 18, gap: 14 }} showsVerticalScrollIndicator={false}>
-        <T variant="display" style={{ fontSize: 30 }}>{t('st2_title')}</T>
+      <ScrollView contentContainerStyle={{ paddingTop: top + 8, paddingBottom: bottom + 78, paddingHorizontal: 16, gap: 10 }} showsVerticalScrollIndicator={false} bounces={false}>
+        <T variant="display" style={{ fontSize: 26, lineHeight: 32 }}>{t('st2_title')}</T>
 
         {/* 1. Hero */}
         <FadeIn delay={40}>
-          <SectionCard tone="gold" testID="stats-hero" style={{ padding: 20, paddingBottom: 18, gap: 14 }}>
-            <View accessibilityRole="summary" style={{ gap: 8 }}>
+          <SectionCard tone="gold" testID="stats-hero" style={{ padding: 14, paddingBottom: 12, gap: 10 }}>
+            <View accessibilityRole="summary" style={{ gap: 4 }}>
               <T variant="display" style={{ fontSize: fs, lineHeight: lh, letterSpacing: isRTL ? 0 : -0.3 }}>{heroText}</T>
-              {cheerText ? <T variant="small" style={{ fontSize: 14 }}>{cheerText}</T> : null}
+              {cheerText ? <T variant="small" style={{ fontSize: 13 }}>{cheerText}</T> : null}
             </View>
             <View style={styles.heroLamps}>
               {todayRow.cells.map((cell, i) => (
                 <View key={cell.prayer} style={styles.heroLamp}>
                   <View style={styles.heroLampBox}>
-                    <LampMemo state={stateOf(cell)} size={44} ignite delay={(i + 3) * 70} next={nextPrayer === cell.prayer} accessibilityLabel={labelFor(todayRow, cell)} />
+                    <LampMemo state={stateOf(cell)} size={36} ignite delay={(i + 3) * 70} next={nextPrayer === cell.prayer} accessibilityLabel={labelFor(todayRow, cell)} />
                   </View>
-                  <T variant="small" numberOfLines={1} style={{ fontSize: 12, textAlign: 'center' }}>{t(cell.prayer)}</T>
+                  <T variant="small" numberOfLines={1} style={{ fontSize: 11.5, textAlign: 'center' }}>{t(cell.prayer)}</T>
                 </View>
               ))}
             </View>
@@ -380,14 +380,14 @@ export default function StatsScreen() {
 
 const styles = StyleSheet.create({
   heroLamps: { flexDirection: 'row', justifyContent: 'space-between' },
-  heroLamp: { flex: 1, alignItems: 'center', gap: 6 },
-  heroLampBox: { width: 54, height: 54, alignItems: 'center', justifyContent: 'center' },
+  heroLamp: { flex: 1, alignItems: 'center', gap: 4 },
+  heroLampBox: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   gridRow: { flexDirection: 'row', alignItems: 'center' },
-  dayCol: { width: 52, justifyContent: 'center' },
-  gridHead: { flex: 1, alignItems: 'center', paddingBottom: 4 },
-  gridCell: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1.5, borderColor: 'transparent' },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 6, paddingTop: 4 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dayCol: { width: 48, justifyContent: 'center' },
+  gridHead: { flex: 1, alignItems: 'center', paddingBottom: 2 },
+  gridCell: { flex: 1, minHeight: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 10, borderWidth: 1.5, borderColor: 'transparent' },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4, paddingTop: 2 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   detail: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12, minHeight: 44, justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

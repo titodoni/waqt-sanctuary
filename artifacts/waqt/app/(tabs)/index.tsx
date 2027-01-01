@@ -129,18 +129,18 @@ export default function NowScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <AmbientGlow tint={sky} height={top + 340} />
-      <ScrollView contentContainerStyle={{ paddingTop: top + 10, paddingBottom: bottom + 110, paddingHorizontal: 18, gap: 12 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingTop: top + 6, paddingBottom: bottom + 78, paddingHorizontal: 16, gap: 8 }} showsVerticalScrollIndicator={false} bounces={false}>
         <FadeIn style={styles.header}>
           <View style={styles.headerTop}>
             <View {...(dirProps(false) as object)}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <BrandMark size="sm" />
-              <T variant="display" style={{ fontSize: 28, lineHeight: 34, fontFamily: F.display, letterSpacing: -0.6, writingDirection: 'ltr', textAlign: 'left' }}>waqt<T variant="display" color={c.primary} style={{ fontSize: 28, fontFamily: F.display, writingDirection: 'ltr' }}>.</T></T>
+              <T variant="display" style={{ fontSize: 25, lineHeight: 30, fontFamily: F.display, letterSpacing: -0.6, writingDirection: 'ltr', textAlign: 'left' }}>waqt<T variant="display" color={c.primary} style={{ fontSize: 25, fontFamily: F.display, writingDirection: 'ltr' }}>.</T></T>
               </View>
             </View>
             <Pressable testID="location-pill" onPress={loc.sync} accessibilityRole="button" accessibilityLabel={t('syncGps')} style={[styles.pill, { borderColor: c.border, backgroundColor: c.card }]}>
               <Feather name={settings.location.source === 'gps' ? 'navigation' : 'map-pin'} size={12} color={c.primary} />
-              <T variant="small" color={c.foreground} numberOfLines={1} style={{ maxWidth: 180, fontSize: 12 }}>
+              <T variant="small" color={c.foreground} numberOfLines={1} style={{ maxWidth: 180, fontSize: 11.5 }}>
                 {loc.status === 'syncing'
                   ? t('syncing')
                   : settings.location.source === 'reference'
@@ -152,11 +152,11 @@ export default function NowScreen() {
             </Pressable>
           </View>
           {settings.name.trim() ? (
-            <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>
+            <T variant="small" color={c.foreground} style={{ fontFamily: F.medium, fontSize: 12.5 }}>
               {t('greetingNamed', { name: settings.name.trim() })}
             </T>
           ) : null}
-          <T variant="small">{dateLine}</T>
+          <T variant="small" style={{ fontSize: 12 }}>{dateLine}</T>
         </FadeIn>
 
         <LocationNotice status={loc.status} canAskAgain={loc.canAskAgain} onRetry={loc.sync} onSettings={loc.openSettings} onReference={loc.useReference} onDismiss={loc.dismiss} />
@@ -175,16 +175,16 @@ export default function NowScreen() {
           </Card>
         ) : schedule ? (
           <FadeIn delay={60}>
-            <SectionCard tone="gold" style={{ gap: 10, paddingTop: 12, paddingHorizontal: 14, paddingBottom: 14 }} testID="arc-card">
+            <SectionCard tone="gold" style={{ gap: 8, paddingTop: 10, paddingHorizontal: 12, paddingBottom: 10 }} testID="arc-card">
               <View style={styles.statusRow}>
                 <View style={[styles.badge, { borderColor: c.border }]}>
-                  <T variant="small" color={c.foreground} style={{ fontSize: 12, fontFamily: F.medium, writingDirection: 'ltr' }}>{authority} · {place}</T>
+                  <T variant="small" color={c.foreground} style={{ fontSize: 11.5, fontFamily: F.medium, writingDirection: 'ltr' }}>{authority} · {place}</T>
                 </View>
                 <View style={{ flex: 1 }} />
                 {isCached ? (
                   <Pressable testID="times-refresh" onPress={refetch} hitSlop={12} style={styles.statusRow} accessibilityLabel={t('retry')}>
                     <View style={[styles.dot, { backgroundColor: c.destructive }]} />
-                    <T variant="small" style={{ fontSize: 12 }}>{t('cachedTimes')}</T>
+                    <T variant="small" style={{ fontSize: 11.5 }}>{t('cachedTimes')}</T>
                     <Feather name="refresh-cw" size={12} color={fetching ? c.faint : c.primary} />
                   </Pressable>
                 ) : (
@@ -194,17 +194,17 @@ export default function NowScreen() {
                 )}
               </View>
               <SunArc still progress={progress} night={target?.prayer === 'isha' || target?.prayer === 'maghrib'}>
-                <T variant="small" color={c.textSoft} style={{ textAlign: 'center' }}>{headline}</T>
-                <T variant="number" style={{ textAlign: 'center', fontSize: 42, lineHeight: 48 }}>{countdown}</T>
+                <T variant="small" color={c.textSoft} style={{ textAlign: 'center', fontSize: 12 }}>{headline}</T>
+                <T variant="number" style={{ textAlign: 'center', fontSize: 38, lineHeight: 44 }}>{countdown}</T>
                 {callLeft != null ? (
                   <View testID="call-chip" style={[styles.callChip, { backgroundColor: c.badgeGold, borderColor: c.primary }]}>
-                    <MaterialCommunityIcons name="lamp" size={14} color={c.primaryText} />
-                    <T variant="small" color={c.foreground} style={{ fontFamily: F.medium, fontSize: 12.5 }}>{t('callLeft', { m: callLeft })}</T>
+                    <MaterialCommunityIcons name="lamp" size={13} color={c.primaryText} />
+                    <T variant="small" color={c.foreground} style={{ fontFamily: F.medium, fontSize: 12 }}>{t('callLeft', { m: callLeft })}</T>
                   </View>
                 ) : null}
               </SunArc>
               <PrayerTiles schedule={schedule} records={recMap} snoozedPrayer={liveSnooze?.prayer ?? null} jumuah={jumuah} rest={restNow} onSelect={setDetail} />
-              {isCached ? <T variant="small" style={{ textAlign: 'center', fontSize: 12 }}>{t('prayedToday', { n: prayedCount })}</T> : null}
+              {isCached ? <T variant="small" style={{ textAlign: 'center', fontSize: 11.5 }}>{t('prayedToday', { n: prayedCount })}</T> : null}
             </SectionCard>
           </FadeIn>
         ) : null}
@@ -221,13 +221,13 @@ export default function NowScreen() {
 
         <FadeIn delay={120} style={{ gap: 6 }}>
           {activeW && recMap.has(`${activeW.dayKey}:${activeW.prayer}`) ? (
-            <View testID="already-logged" style={[styles.banner, { backgroundColor: c.card, borderColor: c.border, minHeight: 60 }]}>
+            <View testID="already-logged" style={[styles.banner, { backgroundColor: c.card, borderColor: c.border, minHeight: 50 }]}>
               <MaterialCommunityIcons name="check-circle-outline" size={20} color={c.primary} />
               <T color={c.foreground} style={{ flex: 1, fontFamily: F.medium }}>{t('alreadyLogged', { p: pName(activeW.prayer) })}</T>
             </View>
           ) : (
-            <Btn label={t('enterPrayer')} onPress={enter} testID="lock-in" style={{ minHeight: 60 }}
-              icon={<MaterialCommunityIcons name="lamp" size={20} color={c.primaryForeground} />} />
+            <Btn label={t('enterPrayer')} onPress={enter} testID="lock-in" style={{ minHeight: 50 }}
+              icon={<MaterialCommunityIcons name="lamp" size={19} color={c.primaryForeground} />} />
           )}
         </FadeIn>
 

@@ -157,15 +157,37 @@ export default function YouScreen() {
     setDevOpen(true);
   };
 
+  const [youTab, setYouTab] = useState<'guard' | 'setup' | 'more'>('guard');
+  const youTabLabels = settings.lang === 'ar'
+    ? { guard: 'الحماية', setup: 'الإعدادات', more: 'المزيد' }
+    : settings.lang === 'id'
+      ? { guard: 'Penjaga', setup: 'Pengaturan', more: 'Lainnya' }
+      : settings.lang === 'ms'
+        ? { guard: 'Penjaga', setup: 'Tetapan', more: 'Lagi' }
+        : { guard: 'Guard', setup: 'Setup', more: 'More' };
+
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
-      <ScrollView contentContainerStyle={{ paddingTop: top + 14, paddingBottom: bottom + 110, paddingHorizontal: 18, gap: 22 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          <BrandMark size="md" />
-          <T variant="display" style={{ fontSize: 30, flexShrink: 1 }}>{t('youTitle')}</T>
+      <ScrollView contentContainerStyle={{ paddingTop: top + 8, paddingBottom: bottom + 78, paddingHorizontal: 16, gap: 12 }} showsVerticalScrollIndicator={false} bounces={false} keyboardShouldPersistTaps="handled">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <BrandMark size="sm" />
+          <T variant="display" style={{ fontSize: 26, lineHeight: 32, flexShrink: 1 }}>{t('youTitle')}</T>
         </View>
 
-        <Section icon="shield" tone="sage" title={t('sectionShield')} testID="section-shield">
+        <Segmented
+          testID="you-tab-switcher"
+          value={youTab}
+          onChange={setYouTab}
+          options={[
+            { key: 'guard', label: youTabLabels.guard },
+            { key: 'setup', label: youTabLabels.setup },
+            { key: 'more', label: youTabLabels.more },
+          ]}
+        />
+
+        {youTab === 'guard' ? (
+          <>
+            <Section icon="shield" tone="sage" title={t('sectionShield')} testID="section-shield">
           {nativeGuard ? (
             <>
               <Pressable
@@ -225,8 +247,12 @@ export default function YouScreen() {
             ) : null}
           </Section>
         ) : null}
+          </>
+        ) : null}
 
-        <Section icon="map-pin" tone="gold" title={t('sectionSetup')} testID="section-setup">
+        {youTab === 'setup' ? (
+          <>
+            <Section icon="map-pin" tone="gold" title={t('sectionSetup')} testID="section-setup">
           <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('nameOptional')}</T>
           <TextInput
             testID="you-name-input"
@@ -277,7 +303,23 @@ export default function YouScreen() {
           </Pressable>
         </Section>
 
-        <Section icon="edit-3" tone="amber" title={t('journal')} testID="section-muhasabah">
+        <Section icon="sliders" tone="moon" title={t('sectionLook')} testID="section-app">
+          <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('language')}</T>
+          <View style={styles.wrap}>
+            {(Object.keys(LANG_NAMES) as Lang[]).map((l) => (
+              <Chip key={l} label={LANG_NAMES[l]} active={settings.lang === l} onPress={() => updateSettings({ lang: l })} testID={`lang-${l}`} />
+            ))}
+          </View>
+          <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('theme')}</T>
+          <Segmented testID="theme" value={settings.theme} onChange={(v) => updateSettings({ theme: v })}
+            options={[{ key: 'dark', label: t('themeDark') }, { key: 'light', label: t('themeLight') }]} />
+        </Section>
+          </>
+        ) : null}
+
+        {youTab === 'more' ? (
+          <>
+            <Section icon="edit-3" tone="amber" title={t('journal')} testID="section-muhasabah">
           <View style={styles.noteInputRow}>
             <TextInput
               testID="journal-input"
@@ -302,18 +344,6 @@ export default function YouScreen() {
               </Pressable>
             </View>
           ))}
-        </Section>
-
-        <Section icon="sliders" tone="moon" title={t('sectionLook')} testID="section-app">
-          <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('language')}</T>
-          <View style={styles.wrap}>
-            {(Object.keys(LANG_NAMES) as Lang[]).map((l) => (
-              <Chip key={l} label={LANG_NAMES[l]} active={settings.lang === l} onPress={() => updateSettings({ lang: l })} testID={`lang-${l}`} />
-            ))}
-          </View>
-          <T variant="small" color={c.foreground} style={{ fontFamily: F.medium }}>{t('theme')}</T>
-          <Segmented testID="theme" value={settings.theme} onChange={(v) => updateSettings({ theme: v })}
-            options={[{ key: 'dark', label: t('themeDark') }, { key: 'light', label: t('themeLight') }]} />
         </Section>
 
         <Section icon="send" tone="gold" title={t('invite')} testID="section-invite">
@@ -346,6 +376,8 @@ export default function YouScreen() {
           ) : null}
           <Btn kind="ghost" label={t('clearData')} onPress={() => setClearOpen(true)} testID="clear-data" />
         </Section>
+          </>
+        ) : null}
 
         <View style={styles.footer}>
           {devToast ? <T variant="small" color={c.primary}>Developer tools on</T> : null}
