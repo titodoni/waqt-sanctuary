@@ -78,5 +78,5 @@ jobs:
           else
             gh release create latest-apk waqt.apk waqt.aab \
               --title "waqt. Native Android APK" \
-              --notes "Standalone native React Native Android APK with OS-level Accessibility + Overlay prayer blocker."
+              --notes "Standalone native React Native Android APK/AAB with Usage Access prayer-window guard (no AccessibilityService)."
           fi
