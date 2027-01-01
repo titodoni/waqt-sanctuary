@@ -31,7 +31,7 @@ export default function NowScreen() {
   const checkGuard = useCallback(() => {
     if (!nativeGuard) return;
     WaqtGuard.getPermissions()
-      .then((p) => { setGuardReady(p.overlay && p.accessibility); setGuardOff(p.overlay && !p.accessibility); })
+      .then((p) => { setGuardReady(p.overlay && p.usageAccess); setGuardOff(p.overlay && !p.usageAccess); })
       .catch(() => {});
     WaqtGuard.consumePendingCheckin()
       .then((res) => {
@@ -294,7 +294,7 @@ export default function NowScreen() {
               testID="now-setup-blocker"
               onPress={() => {
                 haptic.tap();
-                if (guardOff && settings.onboarded) void WaqtGuard.openAccessibilitySettings();
+                if (guardOff && settings.onboarded) void WaqtGuard.openUsageAccessSettings();
                 else router.push({ pathname: '/onboarding', params: { step: 'blocker' } });
               }}
               style={[styles.rowCard, { borderColor: c.primary }]}

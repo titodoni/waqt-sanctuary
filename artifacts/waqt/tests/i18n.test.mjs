@@ -104,6 +104,6 @@ test('tp picks the Arabic form and falls back to t() elsewhere', () => {
 
 test('Arabic output isolates the brand name', () => {
   const t = makeT('ar');
-  assert.ok(t('obVisualA11y').includes('\u2066waqt.\u2069'));
-  assert.ok(!makeT('en')('obVisualA11y').includes('\u2066'));
+  assert.ok(t('obA11yProof').includes('\u2066waqt.\u2069'));
+  assert.ok(!makeT('en')('obA11yProof').includes('\u2066'));
 });

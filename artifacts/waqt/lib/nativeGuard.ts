@@ -5,7 +5,7 @@ import { filterPendingNativeWindows } from '@/lib/state';
 export interface WaqtGuardPermissions {
   notifications: boolean;
   overlay: boolean;
-  accessibility: boolean;
+  usageAccess: boolean;
   batteryIgnored: boolean;
   debugForceUntil: number;
   lastSyncedAt: number;
@@ -27,7 +27,7 @@ interface WaqtGuardNative {
   scheduleTestAdhan(delaySeconds: number, prayerLabel: string): Promise<{ scheduled: boolean; delaySeconds: number }>;
   openAppInfo(): Promise<void>;
   openOverlaySettings(): Promise<void>;
-  openAccessibilitySettings(): Promise<void>;
+  openUsageAccessSettings(): Promise<void>;
   openBatterySettings(): Promise<void>;
   setReminderEnabled(prayerKey: string, enabled: boolean): Promise<void>;
   getReminderState(): Promise<ReminderState>;
@@ -54,7 +54,7 @@ export const WaqtGuard: WaqtGuardNative = nativeModule ?? {
     return {
       notifications: false,
       overlay: false,
-      accessibility: false,
+      usageAccess: false,
       batteryIgnored: false,
       debugForceUntil: 0,
       lastSyncedAt: 0,
@@ -77,7 +77,7 @@ export const WaqtGuard: WaqtGuardNative = nativeModule ?? {
   },
   async openAppInfo() {},
   async openOverlaySettings() {},
-  async openAccessibilitySettings() {},
+  async openUsageAccessSettings() {},
   async openBatterySettings() {},
   async setReminderEnabled() {},
   async getReminderState() {

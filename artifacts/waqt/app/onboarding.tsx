@@ -30,7 +30,7 @@ const APPS: { name: string; icon: keyof typeof MaterialCommunityIcons.glyphMap }
 ];
 
 type MainStep = 'welcome' | 'appearance' | 'location' | 'apps' | 'blocker' | 'platform';
-type BKey = 'notif' | 'restricted' | 'overlay' | 'a11y' | 'battery' | 'alarm' | 'ready';
+type BKey = 'notif' | 'overlay' | 'usage' | 'battery' | 'alarm' | 'ready';
 
 type BMeta = {
   title: AnyKey; body: AnyKey; icon: string; tone: Tone;
@@ -38,9 +38,8 @@ type BMeta = {
 };
 const BLOCKER_META: Record<Exclude<BKey, 'ready'>, BMeta> = {
   notif: { title: 'obNotifTitle', body: 'obNotifBody', icon: 'bell', tone: 'gold', spot: 'obSpotNotif', hint: '', visual: 'obVisualNotif' },
-  restricted: { title: 'obRestrictedTitle', body: 'obRestrictedBody', icon: 'unlock', tone: 'amber', spot: 'obSpotAppInfo', hint: 'obHintRestricted', visual: 'obVisualRestricted' },
   overlay: { title: 'obOverlayTitle', body: 'obOverlayBody', icon: 'layers', tone: 'gold', spot: 'obSpotOverlay', hint: 'obHintOverlay', visual: 'obVisualOverlay' },
-  a11y: { title: 'obA11yTitle', body: 'obA11yBody', icon: 'eye-off', tone: 'moon', spot: 'obSpotA11y', hint: 'obHintA11y', visual: 'obVisualA11y' },
+  usage: { title: 'obA11yTitle', body: 'obA11yBody', icon: 'eye-off', tone: 'moon', spot: 'obSpotA11y', hint: 'obHintA11y', visual: 'obVisualA11y' },
   battery: { title: 'obBatteryTitle', body: 'obBatteryBody', icon: 'battery-charging', tone: 'sage', spot: 'obSpotBattery', hint: 'obHintBattery', visual: 'obVisualBattery' },
   alarm: { title: 'obAlarmTitle', body: 'obAlarmBody', icon: 'clock', tone: 'gold', spot: 'obSpotAlarm', hint: 'obHintAlarm', visual: 'obVisualAlarm' },
 };
@@ -61,7 +60,7 @@ export default function OnboardingScreen() {
   const startIndex = initialStep === 'blocker' && nativeGuard ? steps.indexOf('blocker') : 0;
   const [stepIdx, setStepIdx] = useState(startIndex >= 0 ? startIndex : 0);
   const [blockerSub, setBlockerSub] = useState(0);
-  const [triedA11y, setTriedA11y] = useState(false);
+  const [triedUsage, setTriedUsage] = useState(false);
   const [testScheduled, setTestScheduled] = useState(false);
   const [alarmNeeded, setAlarmNeeded] = useState(false);
   const [exactAlarm, setExactAlarm] = useState(true);
@@ -74,13 +73,13 @@ export default function OnboardingScreen() {
   const [perms, setPerms] = useState<WaqtGuardPermissions>({
     notifications: false,
     overlay: false,
-    accessibility: false,
+    usageAccess: false,
     batteryIgnored: false,
     debugForceUntil: 0,
     lastSyncedAt: 0,
   });
 
-  const bKeys: BKey[] = ['notif', 'restricted', 'overlay', 'a11y', 'battery', ...(alarmNeeded ? (['alarm'] as BKey[]) : []), 'ready'];
+  const bKeys: BKey[] = ['notif', 'overlay', 'usage', 'battery', ...(alarmNeeded ? (['alarm'] as BKey[]) : []), 'ready'];
   const bKey: BKey = bKeys[Math.min(blockerSub, bKeys.length - 1)];
   const bTotal = bKeys.length - 1;
 
@@ -112,7 +111,7 @@ export default function OnboardingScreen() {
     switch (k) {
       case 'notif': return perms.notifications;
       case 'overlay': return perms.overlay;
-      case 'a11y': return perms.accessibility;
+      case 'usage': return perms.usageAccess;
       case 'battery': return perms.batteryIgnored;
       case 'alarm': return exactAlarm;
       default: return false;
@@ -238,7 +237,7 @@ export default function OnboardingScreen() {
 
   const methodShort = METHOD_SHORT[settings.method] ?? METHODS.find((m) => m.id === settings.method)?.name ?? `#${settings.method}`;
   const canOfferApk = Platform.OS === 'web' || Platform.OS === 'android';
-  const ready = perms.overlay && perms.accessibility;
+  const ready = perms.overlay && perms.usageAccess;
   const showSpot = currentStep === 'blocker' && bKey !== 'ready' && !isDone(bKey) && !spotDone[bKey] && !celebrate;
 
   return (
@@ -556,18 +555,18 @@ export default function OnboardingScreen() {
                     <SettingsVisualGuide step={bKey} />
                   </SectionCard>
 
-                  {bKey === 'a11y' ? (
-                    <SectionCard tone="moon" icon="shield" title={t('privacy')} testID="ob-a11y-proof">
+                  {bKey === 'usage' ? (
+                    <SectionCard tone="moon" icon="shield" title={t('privacy')} testID="ob-usage-proof">
                       <T variant="small">{t('obA11yProof')}</T>
                     </SectionCard>
                   ) : null}
 
-                  {/* Android 13+ Restricted Settings rescue if Accessibility is still off after returning */}
-                  {bKey === 'a11y' && triedA11y && !perms.accessibility ? (
+                  {/* Android 13+ Restricted Settings rescue (sideloaded APKs only) if Usage Access is still off */}
+                  {bKey === 'usage' && triedUsage && !perms.usageAccess ? (
                     <SectionCard tone="amber" icon="alert-circle" title={t('obGreyedOutTitle')}>
                       <T variant="small">{t('obGreyedOutBody')}</T>
                       <Btn
-                        testID="ob-a11y-open-appinfo"
+                        testID="ob-usage-open-appinfo"
                         kind="outline"
                         label={t('obOpenAppInfo')}
                         onPress={() => { void WaqtGuard.openAppInfo(); }}
@@ -596,19 +595,6 @@ export default function OnboardingScreen() {
                     </View>
                   ) : null}
 
-                  {bKey === 'restricted' ? (
-                    <>
-                      <View ref={targetRef} collapsable={false}>
-                        <Btn
-                          testID="ob-open-appinfo"
-                          label={t('obOpenAppInfo')}
-                          onPress={() => launch('restricted', () => WaqtGuard.openAppInfo())}
-                        />
-                      </View>
-                      <Btn testID="ob-restricted-next" kind="outline" label={t('obNextStep')} onPress={nextSub} />
-                    </>
-                  ) : null}
-
                   {bKey === 'overlay' ? (
                     <>
                       <View ref={targetRef} collapsable={false}>
@@ -625,23 +611,23 @@ export default function OnboardingScreen() {
                     </>
                   ) : null}
 
-                  {bKey === 'a11y' ? (
+                  {bKey === 'usage' ? (
                     <>
                       <View ref={targetRef} collapsable={false}>
                         <Btn
-                          testID="ob-open-a11y"
-                          label={perms.accessibility ? t('obContinue') : t('obOpenA11y')}
+                          testID="ob-open-usage"
+                          label={perms.usageAccess ? t('obContinue') : t('obOpenA11y')}
                           onPress={() => {
-                            if (perms.accessibility) {
+                            if (perms.usageAccess) {
                               nextSub();
                             } else {
-                              setTriedA11y(true);
-                              launch('a11y', () => WaqtGuard.openAccessibilitySettings());
+                              setTriedUsage(true);
+                              launch('usage', () => WaqtGuard.openUsageAccessSettings());
                             }
                           }}
                         />
                       </View>
-                      {!perms.accessibility ? <Btn kind="ghost" label={t('obSkipForNow')} onPress={nextSub} /> : null}
+                      {!perms.usageAccess ? <Btn kind="ghost" label={t('obSkipForNow')} onPress={nextSub} /> : null}
                     </>
                   ) : null}
 
@@ -695,7 +681,7 @@ export default function OnboardingScreen() {
                   <SectionCard tone={ready ? 'sage' : 'plain'} style={{ gap: 10 }}>
                     <CheckRow label={t('obNotifTitle')} done={perms.notifications} />
                     <CheckRow label={t('obOverlayTitle')} done={perms.overlay} />
-                    <CheckRow label={t('obA11yTitle')} done={perms.accessibility} />
+                    <CheckRow label={t('obA11yTitle')} done={perms.usageAccess} />
                     <CheckRow label={t('obBatteryTitle')} done={perms.batteryIgnored} />
                     {alarmNeeded ? <CheckRow label={t('obAlarmTitle')} done={exactAlarm} /> : null}
                   </SectionCard>
@@ -875,11 +861,6 @@ function SettingsVisualGuide({ step }: { step: Exclude<BKey, 'ready'> }) {
         <Feather name="settings" size={14} color={c.textSoft} />
         <T variant="small" style={{ fontSize: 12 }}>{t('obAndroidSettings')}</T>
         <View style={{ flex: 1 }} />
-        {step === 'restricted' ? (
-          <View style={[styles.menuHighlight, { borderColor: c.primary, backgroundColor: c.primarySoft }]}>
-            <Feather name="more-vertical" size={14} color={c.primaryText} />
-          </View>
-        ) : null}
       </View>
 
       <View style={[styles.visualRow, { borderColor: c.primary, backgroundColor: c.primarySoft }]}>

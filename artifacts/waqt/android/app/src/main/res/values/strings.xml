@@ -1,5 +1,4 @@
 <resources>
   <string name="app_name">waqt.</string>
   <string name="expo_system_ui_user_interface_style" translatable="false">automatic</string>
-  <string name="accessibility_service_description">Lets waqt. see which app is open, so it can show the prayer pause when you open a chosen app during a prayer window. It can’t read your screen, messages or passwords.</string>
 </resources>

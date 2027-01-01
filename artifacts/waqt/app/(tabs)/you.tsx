@@ -47,7 +47,7 @@ export default function YouScreen() {
   const [perms, setPerms] = useState<WaqtGuardPermissions>({
     notifications: false,
     overlay: false,
-    accessibility: false,
+    usageAccess: false,
     batteryIgnored: false,
     debugForceUntil: 0,
     lastSyncedAt: 0,
@@ -144,7 +144,7 @@ export default function YouScreen() {
     updateSettings({ blockedApps: has ? settings.blockedApps.filter((x) => x !== a) : [...settings.blockedApps, a] });
   };
 
-  const blockerReady = perms.overlay && perms.accessibility;
+  const blockerReady = perms.overlay && perms.usageAccess;
   const methodName = METHODS.find((m) => m.id === settings.method)?.name ?? `#${settings.method}`;
   const chev = isRTL ? 'chevron-left' : 'chevron-right';
 

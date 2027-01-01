@@ -46,9 +46,10 @@ Mark each item `[x]` (Pass) or `[!]` (Fail — log details in Section 3).
 - \[ ✓\] **B1. Visibility:** The **Android App Blocker** card renders inside the **You** tab (replacing the web-only APK download button).
 - \[ \] **B2. Restricted Settings (Android 14+):** Tapping **`1. App Info (⋮)`** opens Android App Info and allows enabling **Allow restricted settings**.
 - \[✓ \] **B3. Overlay Permission:** Tapping **`2. Overlay`** opens *Display over other apps*; enabling it updates the chip to **`2. Overlay ✓`** upon returning to `waqt.`.
-- \[✓ \] **B4. Accessibility Permission:** Tapping **`3. Waqt Guard`** opens Accessibility settings; enabling **`waqt. Prayer Guard`** updates the chip to **`3. Waqt Guard ✓`** and status badge to **`Ready`**.
+- \[ \] **B4. Usage Access Permission:** Tapping **`Open Usage access settings`** opens Usage Access settings; permitting usage access for **`waqt.`** updates the step to done and status badge to **`Ready`** (no AccessibilityService required).
 - ✓\[ \] **B5. Battery Unrestricted:** Tapping **`4. Battery`** prompts/allows unrestricted background battery usage and updates **`4. Battery ✓`**.
-- \[✓ \] **B6. Foreground Notification:** Persistent low-priority `"waqt. Guard Active"` notification stays active without draining battery or crashing.
+- \[ \] **B6. Prayer-Window Foreground Notification:** Low-priority `"waqt. Prayer Guard is on"` notification runs only during active prayer windows and stops itself automatically outside prayer windows.
+- \[ \] **B7. Banking App Compatibility (Play Internal Testing):** Open strict banking apps (e.g. Mandiri Livin', BCA Mobile, BRImo) with `waqt.` installed and Usage Access enabled; banking apps open cleanly without "Harmful app / Disable Accessibility" blocks.
 
 ### C. Core Blocking Engine (Real Instagram / TikTok Interruption)
 
@@ -88,7 +89,7 @@ Note: Fixed in T1 (User-Agent, error handling, mirror fallback, 2km, Google Maps
 
 ## G. v1.3.0 additions (Dec 10), test on the real phone
 
-- \[ \] **G1. Blocker with app closed:** force-stop waqt., set the phone clock/adhan window open, open Instagram (do NOT open waqt. first). Overlay must appear. Repeat the next morning without opening waqt.
+- \[ \] **G1. Blocker with app closed:** force-stop waqt., let `AlarmManager` wake `WaqtGuardService` when the prayer window opens, open Instagram (do NOT open waqt. first). Full-screen `WaqtTakeoverActivity` must appear within ~1–2s. Repeat the next morning without opening waqt.
 - \[ \] **G2. At the call:** start Enter Prayer within 5 min of adhan, then at about 20 min, then after 30 min. Result lamp: gold rays, warm, then sage outline. "Started N min after the adhan" is correct. No points on the result screen.
 - \[ \] **G3. Masjid jamaah / Jumu'ah:** check in at masjid + jamaah 25 min after adhan: still "at the call" (no decay).
 - \[ \] **G4. Isha 19:00 logged 21:00:** shows "Prayed" (added later), streak keeps going.

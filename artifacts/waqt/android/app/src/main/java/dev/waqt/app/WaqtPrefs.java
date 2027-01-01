@@ -282,6 +282,14 @@ public final class WaqtPrefs {
         }
     }
 
+    public boolean isGuardWindowActive() {
+        if (isRestMode()) return false;
+        long now = System.currentTimeMillis();
+        if (now < getKhushuUntilMs()) return true;
+        if (isDebugForceActive()) return true;
+        return getActivePrayerLabel() != null;
+    }
+
     public boolean shouldBlockNow(String packageName) {
         if (packageName == null || isRestMode()) return false;
         if (!getBlockedPackages().contains(packageName)) return false;

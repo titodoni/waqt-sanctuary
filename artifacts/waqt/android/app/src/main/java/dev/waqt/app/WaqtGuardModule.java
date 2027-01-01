@@ -9,7 +9,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
 import android.provider.Settings;
-import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
 import androidx.core.app.ActivityCompat;
@@ -111,13 +110,10 @@ public class WaqtGuardModule extends ReactContextBaseJavaModule {
                     lang != null ? lang : "en"
             );
 
-            if (!restMode && isAccessibilityEnabled(ctx) && Settings.canDrawOverlays(ctx)) {
-                Intent svc = new Intent(ctx, WaqtGuardService.class);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    ctx.startForegroundService(svc);
-                } else {
-                    ctx.startService(svc);
-                }
+            if (!restMode && prefs.isGuardWindowActive() && WaqtGuardService.hasUsageAccess(ctx) && Settings.canDrawOverlays(ctx)) {
+                WaqtGuardService.startIfReady(ctx);
+            } else if (restMode || !prefs.isGuardWindowActive()) {
+                WaqtGuardService.stop(ctx);
             }
             ReminderScheduler.reschedule(ctx);
             promise.resolve(null);
@@ -137,7 +133,7 @@ public class WaqtGuardModule extends ReactContextBaseJavaModule {
             WritableMap res = Arguments.createMap();
             res.putBoolean("notifications", hasNotificationPermission(ctx));
             res.putBoolean("overlay", Settings.canDrawOverlays(ctx));
-            res.putBoolean("accessibility", isAccessibilityEnabled(ctx));
+            res.putBoolean("usageAccess", WaqtGuardService.hasUsageAccess(ctx));
             res.putBoolean("batteryIgnored", batteryIgnored);
             res.putDouble("debugForceUntil", (double) prefs.getDebugForceUntilMs());
             res.putDouble("lastSyncedAt", (double) prefs.getLastSyncedAtMs());
@@ -237,6 +233,11 @@ public class WaqtGuardModule extends ReactContextBaseJavaModule {
             Context ctx = getReactApplicationContext();
             WaqtPrefs prefs = new WaqtPrefs(ctx);
             long until = prefs.setDebugForceMinutes(minutes);
+            if (minutes > 0) {
+                WaqtGuardService.startIfReady(ctx);
+            } else if (!prefs.isGuardWindowActive()) {
+                WaqtGuardService.stop(ctx);
+            }
             WritableMap res = Arguments.createMap();
             res.putDouble("until", (double) until);
             promise.resolve(res);
@@ -304,15 +305,24 @@ public class WaqtGuardModule extends ReactContextBaseJavaModule {
     }
 
     @ReactMethod
-    public void openAccessibilitySettings(Promise promise) {
+    public void openUsageAccessSettings(Promise promise) {
         try {
             Context ctx = getReactApplicationContext();
-            Intent intent = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+            Intent intent = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                intent.setData(Uri.parse("package:" + ctx.getPackageName()));
+            }
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            ctx.startActivity(intent);
+            try {
+                ctx.startActivity(intent);
+            } catch (Exception fallback) {
+                Intent bare = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
+                bare.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(bare);
+            }
             promise.resolve(null);
         } catch (Exception e) {
-            promise.reject("OPEN_ACCESSIBILITY_ERROR", e);
+            promise.reject("OPEN_USAGE_ACCESS_ERROR", e);
         }
     }
 
@@ -402,15 +412,5 @@ public class WaqtGuardModule extends ReactContextBaseJavaModule {
         }
         return ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)
                 == PackageManager.PERMISSION_GRANTED;
-    }
-
-    private boolean isAccessibilityEnabled(Context ctx) {
-        String enabled = Settings.Secure.getString(
-                ctx.getContentResolver(),
-                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        );
-        if (TextUtils.isEmpty(enabled)) return false;
-        String target = ctx.getPackageName() + "/" + WaqtAccessibilityService.class.getName();
-        return enabled.contains(target);
     }
 }

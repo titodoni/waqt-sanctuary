@@ -16,6 +16,9 @@ public class ReminderReceiver extends BroadcastReceiver {
             if (start == 0L || System.currentTimeMillis() - start < 15 * 60_000L) {
                 ReminderScheduler.post(context, key);
             }
+            WaqtGuardService.startIfReady(context);
+        } else if (ReminderScheduler.ACTION_GUARD_START.equals(action)) {
+            WaqtGuardService.startIfReady(context);
         }
         ReminderScheduler.reschedule(context);
     }

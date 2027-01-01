@@ -26,10 +26,12 @@ import org.json.JSONObject;
 public final class ReminderScheduler {
     public static final String CHANNEL_ID = "waqt_gentle_reminder_v1";
     public static final String ACTION_FIRE = "dev.waqt.app.REMINDER_FIRE";
+    public static final String ACTION_GUARD_START = "dev.waqt.app.GUARD_WINDOW_START";
     public static final String EXTRA_KEY = "prayer_key";
     public static final String EXTRA_START = "window_start";
     private static final int REQ_ALARM = 7301;
     private static final int REQ_OPEN = 7302;
+    private static final int REQ_GUARD_ALARM = 7303;
 
     private ReminderScheduler() {}
 
@@ -54,6 +56,32 @@ public final class ReminderScheduler {
         return best;
     }
 
+    /** Picks the next future prayer window start regardless of reminder sound toggles (for Prayer Guard). */
+    static JSONObject pickNextWindow(String scheduleJson, long now, boolean restMode) {
+        if (restMode || scheduleJson == null || scheduleJson.isEmpty()) return null;
+        JSONObject best = null;
+        long bestStart = Long.MAX_VALUE;
+        try {
+            JSONArray arr = new JSONArray(scheduleJson);
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject w = arr.getJSONObject(i);
+                long start = w.optLong("start", 0L);
+                if (start <= now || start >= bestStart) continue;
+                best = w;
+                bestStart = start;
+            }
+        } catch (Exception ignored) {
+            return null;
+        }
+        return best;
+    }
+
+    private static PendingIntent guardAlarmIntent(Context ctx, long start, int flags) {
+        Intent i = new Intent(ctx, ReminderReceiver.class).setAction(ACTION_GUARD_START);
+        i.putExtra(EXTRA_START, start);
+        return PendingIntent.getBroadcast(ctx, REQ_GUARD_ALARM, i, flags | PendingIntent.FLAG_IMMUTABLE);
+    }
+
     private static PendingIntent alarmIntent(Context ctx, String key, long start, int flags) {
         Intent i = new Intent(ctx, ReminderReceiver.class).setAction(ACTION_FIRE);
         i.putExtra(EXTRA_KEY, key);
@@ -74,19 +102,42 @@ public final class ReminderScheduler {
             AlarmManager am = (AlarmManager) app.getSystemService(Context.ALARM_SERVICE);
             if (am == null) return;
             WaqtPrefs prefs = new WaqtPrefs(app);
-            // Cancel any previous alarm (same request code and action).
+            // Cancel any previous alarms (same request code and action).
             PendingIntent old = alarmIntent(app, "", 0L, PendingIntent.FLAG_UPDATE_CURRENT);
             am.cancel(old);
+            PendingIntent oldGuard = guardAlarmIntent(app, 0L, PendingIntent.FLAG_UPDATE_CURRENT);
+            am.cancel(oldGuard);
 
-            JSONObject next = pickNext(prefs.getScheduleJson(), System.currentTimeMillis(), prefs.isRestMode(), prefs);
-            if (next == null) return;
-            String key = next.optString("key", "");
-            long start = next.optLong("start", 0L);
-            PendingIntent pi = alarmIntent(app, key, start, PendingIntent.FLAG_UPDATE_CURRENT);
-            if (canScheduleExact(app)) {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, start, pi);
-            } else {
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, start, pi);
+            long now = System.currentTimeMillis();
+            JSONObject next = pickNext(prefs.getScheduleJson(), now, prefs.isRestMode(), prefs);
+            if (next != null) {
+                String key = next.optString("key", "");
+                long start = next.optLong("start", 0L);
+                PendingIntent pi = alarmIntent(app, key, start, PendingIntent.FLAG_UPDATE_CURRENT);
+                if (canScheduleExact(app)) {
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, start, pi);
+                } else {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, start, pi);
+                }
+            }
+
+            // Arm the next prayer-window guard wake-up alarm if Usage Access + Overlay are granted.
+            if (!prefs.isRestMode()
+                    && WaqtGuardService.hasUsageAccess(app)
+                    && android.provider.Settings.canDrawOverlays(app)) {
+                if (prefs.isGuardWindowActive()) {
+                    WaqtGuardService.startIfReady(app);
+                }
+                JSONObject nextWin = pickNextWindow(prefs.getScheduleJson(), now, false);
+                if (nextWin != null) {
+                    long start = nextWin.optLong("start", 0L);
+                    PendingIntent gpi = guardAlarmIntent(app, start, PendingIntent.FLAG_UPDATE_CURRENT);
+                    if (canScheduleExact(app)) {
+                        am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, start, gpi);
+                    } else {
+                        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, start, gpi);
+                    }
+                }
             }
         } catch (Exception ignored) {
             // SecurityException if exact permission was revoked mid-call: next trigger will retry.

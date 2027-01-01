@@ -4,17 +4,14 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
-import android.graphics.PixelFormat;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.WindowManager;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -29,14 +26,21 @@ public final class WaqtOverlayManager {
     private static WaqtOverlayManager instance;
 
     private final Context appContext;
-    private final WindowManager windowManager;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private View overlayView;
     private Runnable khushuTicker;
+
+    public static final class PauseView {
+        public final View view;
+        public final Runnable cleanup;
+
+        PauseView(View view, Runnable cleanup) {
+            this.view = view;
+            this.cleanup = cleanup;
+        }
+    }
 
     private WaqtOverlayManager(Context context) {
         this.appContext = context.getApplicationContext();
-        this.windowManager = (WindowManager) appContext.getSystemService(Context.WINDOW_SERVICE);
     }
 
     public static synchronized WaqtOverlayManager getInstance(Context context) {
@@ -46,10 +50,14 @@ public final class WaqtOverlayManager {
         return instance;
     }
 
+    /** Launches the full-screen WaqtTakeoverActivity instead of drawing a floating WindowManager overlay. */
     public synchronized void showIfNotShowing(String prayerTitle, boolean khushuMode) {
-        if (!Settings.canDrawOverlays(appContext)) return;
-        if (overlayView != null) return;
+        if (WaqtTakeoverActivity.isShowing()) return;
+        WaqtTakeoverActivity.launch(appContext, prayerTitle, khushuMode);
+    }
 
+    /** Builds the native prayer pause UI for WaqtTakeoverActivity. */
+    public PauseView buildView(Context uiContext, String prayerTitle, boolean khushuMode, Runnable onDismiss) {
         WaqtPrefs prefs = new WaqtPrefs(appContext);
         boolean dark = prefs.isDarkTheme();
         String lang = prefs.getLang();
@@ -58,11 +66,11 @@ public final class WaqtOverlayManager {
         Theme th = new Theme(dark);
         int bgColor = th.bg;
 
-        ScrollView scroll = new ScrollView(appContext);
+        ScrollView scroll = new ScrollView(uiContext);
         scroll.setBackgroundColor(bgColor);
         scroll.setFillViewport(true);
 
-        LinearLayout root = new LinearLayout(appContext);
+        LinearLayout root = new LinearLayout(uiContext);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
         root.setLayoutDirection(WaqtStrings.isRtl(lang) ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
@@ -73,22 +81,8 @@ public final class WaqtOverlayManager {
                 ScrollView.LayoutParams.WRAP_CONTENT
         ));
 
-        renderContent(root, prayerTitle, khushuMode, prefs, lang, th);
-
-        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                PixelFormat.TRANSLUCENT
-        );
-        params.gravity = Gravity.CENTER;
-
-        try {
-            windowManager.addView(scroll, params);
-            overlayView = scroll;
-        } catch (Exception ignored) {
-        }
+        renderContent(root, prayerTitle, khushuMode, prefs, lang, th, onDismiss);
+        return new PauseView(scroll, this::stopTicker);
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -98,7 +92,8 @@ public final class WaqtOverlayManager {
             boolean khushuMode,
             WaqtPrefs prefs,
             String lang,
-            Theme th
+            Theme th,
+            Runnable onDismiss
     ) {
         root.removeAllViews();
         stopTicker();
@@ -249,7 +244,8 @@ public final class WaqtOverlayManager {
                     timerView.setText(String.format(Locale.US, "%02d:%02d", m, s));
                     if (remMs <= 0L) {
                         prefs.completeKhushu();
-                        dismiss();
+                        stopTicker();
+                        if (onDismiss != null) onDismiss.run();
                         openWaqtApp();
                     } else {
                         handler.postDelayed(this, 500L);
@@ -261,7 +257,8 @@ public final class WaqtOverlayManager {
             TextView doneBtn = makeButton(WaqtStrings.finishedBtn(lang), th.accent, th.onAccent, true);
             doneBtn.setOnClickListener(v -> {
                 prefs.completeKhushu();
-                dismiss();
+                stopTicker();
+                if (onDismiss != null) onDismiss.run();
                 openWaqtApp();
             });
             root.addView(doneBtn, buttonLp(16));
@@ -331,7 +328,7 @@ public final class WaqtOverlayManager {
 
             lockBtn.setOnClickListener(v -> {
                 prefs.startKhushuMinutes(selectedMin[0]);
-                renderContent(root, prayerTitle, true, prefs, lang, th);
+                renderContent(root, prayerTitle, true, prefs, lang, th, onDismiss);
             });
             root.addView(lockBtn, buttonLp(16));
 
@@ -371,7 +368,8 @@ public final class WaqtOverlayManager {
                             setFill(fill, holdWrap.getWidth(), Math.min(1f, elapsed / (float) HOLD_MS));
                             if (elapsed >= HOLD_MS) {
                                 prefs.addSnooze5Min();
-                                dismiss();
+                                stopTicker();
+                                if (onDismiss != null) onDismiss.run();
                                 return;
                             }
                             double rem = (HOLD_MS - elapsed) / 1000.0;
@@ -507,13 +505,6 @@ public final class WaqtOverlayManager {
 
     public synchronized void dismiss() {
         stopTicker();
-        if (overlayView != null) {
-            try {
-                windowManager.removeView(overlayView);
-            } catch (Exception ignored) {
-            }
-            overlayView = null;
-        }
     }
 
     private int dp(int val) {

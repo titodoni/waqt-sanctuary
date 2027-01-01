@@ -109,7 +109,7 @@ export function DevToolsSheet({
         {nativeGuard ? (
           <>
             <T variant="small">
-              Permissions: notif={perms.notifications ? 'ok' : 'off'} · overlay={perms.overlay ? 'ok' : 'off'} · a11y={perms.accessibility ? 'ok' : 'off'} · battery={perms.batteryIgnored ? 'ok' : 'off'}
+              Permissions: notif={perms.notifications ? 'ok' : 'off'} · overlay={perms.overlay ? 'ok' : 'off'} · usage={perms.usageAccess ? 'ok' : 'off'} · battery={perms.batteryIgnored ? 'ok' : 'off'}
             </T>
             <T variant="small">
               Last schedule sync: {perms.lastSyncedAt > 0 ? new Date(perms.lastSyncedAt).toLocaleTimeString() : 'none'}
